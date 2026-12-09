@@ -5,11 +5,15 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
 )
 
 func TestBoardNotificationUsesStandardEmojiWithoutPreview(t *testing.T) {
+	const notification = "👀 На ревью · @reviewer\nproject!3\nhttps://gitlab.example/project/-/merge_requests/3"
+	expected := []string{
+		"<b>👀 На ревью</b> · @reviewer\n<a href=\"https://gitlab.example/project/-/merge_requests/3\">project!3</a>",
+		"<b>👀 На ревью</b> · @reviewer\n<a href=\"https://gitlab.example/project/-/merge_requests/3\">project!3</a> | Fix &lt;status&gt; &amp; preserve all of the title",
+	}
 	requests := 0
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		requests++
@@ -26,21 +30,20 @@ func TestBoardNotificationUsesStandardEmojiWithoutPreview(t *testing.T) {
 			return
 		}
 		if message.ParseMode != "HTML" || !message.LinkOptions.Disabled ||
-			!strings.Contains(message.Text, " · @reviewer\n<a href=\"https://gitlab.example/project/-/merge_requests/3\">project!3</a>") {
+			requests > len(expected) || message.Text != expected[requests-1] {
 			t.Errorf("unexpected payload: %+v", message)
-		}
-		if !strings.HasPrefix(message.Text, "<b>👀 На ревью</b>") {
-			t.Errorf("expected ordinary emoji, got %q", message.Text)
 		}
 		_, _ = w.Write([]byte(`{"ok":true,"result":{}}`))
 	}))
 	defer server.Close()
 	client := New("token")
 	client.endpoint = server.URL
-	if err := client.SendBoardNotification(context.Background(), -1, "👀 На ревью · @reviewer\nproject!3\nhttps://gitlab.example/project/-/merge_requests/3"); err != nil {
-		t.Fatal(err)
+	for _, text := range []string{notification, notification + "\nFix <status> & preserve all of the title"} {
+		if err := client.SendBoardNotification(context.Background(), -1, text); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if requests != 1 {
-		t.Fatalf("requests = %d, want 1", requests)
+	if requests != len(expected) {
+		t.Fatalf("requests = %d, want %d", requests, len(expected))
 	}
 }

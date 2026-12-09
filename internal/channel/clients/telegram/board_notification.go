@@ -12,13 +12,16 @@ func (c *Client) SendBoardNotification(ctx context.Context, chatID int64, text s
 		"chat_id": chatID, "text": text,
 		"link_preview_options": map[string]bool{"is_disabled": true},
 	}
-	lines := strings.SplitN(text, "\n", 3)
-	if len(lines) != 3 {
+	lines := strings.SplitN(text, "\n", 4)
+	if len(lines) < 3 {
 		return c.call(ctx, "sendMessage", payload, nil)
 	}
 	link := html.EscapeString(lines[1])
 	if target, err := url.Parse(lines[2]); err == nil && (target.Scheme == "https" || target.Scheme == "http") && target.Host != "" {
 		link = `<a href="` + html.EscapeString(lines[2]) + `">` + link + "</a>"
+	}
+	if len(lines) == 4 && lines[3] != "" {
+		link += " | " + html.EscapeString(lines[3])
 	}
 	action, recipient, _ := strings.Cut(lines[0], " · ")
 	actionHTML := "<b>" + html.EscapeString(action) + "</b>"

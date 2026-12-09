@@ -47,7 +47,7 @@ func TestBoardV2InitialPollAndReviewRequest(t *testing.T) {
 	newMR.IID, newMR.Reference, newMR.WebURL = 3, "project!3", "https://gitlab.example/project/-/merge_requests/3"
 	newMR.Title = "Исправить лимит"
 	target.NotificationTitle = true
-	message := "👀 На ревью · @reviewer\nproject | Исправить лимит\n" + newMR.WebURL
+	message := "👀 На ревью · @reviewer\nproject!3\n" + newMR.WebURL + "\nИсправить лимит"
 	repository.EXPECT().GetTargets(ctx).Return([]models.BoardTarget{target}, nil)
 	source.EXPECT().OpenMergeRequests(ctx).Return([]models.MergeRequest{mr, newMR}, nil)
 	repository.EXPECT().SaveObservation(ctx, target, gomock.Any(), []string{message}).Return(true, nil)

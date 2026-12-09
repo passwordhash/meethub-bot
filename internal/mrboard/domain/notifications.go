@@ -2,7 +2,6 @@ package domain
 
 import (
 	"fmt"
-	"path"
 	"strings"
 
 	"github.com/passwordhash/cascade-hub-bot/internal/mrboard/models"
@@ -18,9 +17,12 @@ func ReviewNotifications(mrs []models.MergeRequest, previous []models.ReviewerTr
 		if !IsTeam(mr, labels) {
 			continue
 		}
-		linkText := mr.Reference
+		reference, titleLine := mr.Reference, ""
 		if showTitle {
-			linkText = notificationLinkText(mr)
+			reference = reference[strings.LastIndex(reference, "/")+1:]
+			if title := strings.Join(strings.Fields(mr.Title), " "); title != "" {
+				titleLine = "\n" + title
+			}
 		}
 		for _, reviewer := range mr.Reviewers {
 			key := trackKey{mr.ProjectID, mr.IID, reviewer.Username}
@@ -48,32 +50,8 @@ func ReviewNotifications(mrs []models.MergeRequest, previous []models.ReviewerTr
 			if mention == "" {
 				mention = recipient
 			}
-			messages = append(messages, fmt.Sprintf("%s · %s\n%s\n%s", action, mention, linkText, mr.WebURL))
+			messages = append(messages, fmt.Sprintf("%s · %s\n%s\n%s", action, mention, reference, mr.WebURL+titleLine))
 		}
 	}
 	return messages
-}
-
-func notificationLinkText(mr models.MergeRequest) string {
-	const maxTitleLength = 30
-	const separator = " | "
-
-	project, _, _ := strings.Cut(mr.Reference, "!")
-	service := strings.Join(strings.Fields(path.Base(project)), " ")
-	if service == "." || service == "/" || service == "" {
-		service = "MR"
-	}
-	title := strings.Join(strings.Fields(mr.Title), " ")
-	if title == "" {
-		return service
-	}
-	return service + separator + ellipsize(title, maxTitleLength)
-}
-
-func ellipsize(value string, limit int) string {
-	chars := []rune(value)
-	if len(chars) <= limit {
-		return value
-	}
-	return string(chars[:limit-1]) + "…"
 }

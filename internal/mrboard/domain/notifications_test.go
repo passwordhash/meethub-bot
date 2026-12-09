@@ -49,7 +49,7 @@ func TestReviewNotificationsWithServiceAndTitle(t *testing.T) {
 		Reviewers: []models.Reviewer{{Username: "reviewer", State: models.StateUnreviewed}},
 	}
 	got := ReviewNotifications([]models.MergeRequest{mr}, nil, map[string]string{"reviewer": "@reviewer"}, true)
-	want := []string{"👀 На ревью · @reviewer\nservice-cascade-admin-frontend | Исправить расчёт лимита и про…\n" + mr.WebURL}
+	want := []string{"👀 На ревью · @reviewer\nservice-cascade-admin-frontend!2\n" + mr.WebURL + "\nИсправить расчёт лимита и проверить правила"}
 	if !slices.Equal(got, want) {
 		t.Fatalf("got %q, want %q", got, want)
 	}
