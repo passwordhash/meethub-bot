@@ -54,10 +54,8 @@ func ReviewNotifications(mrs []models.MergeRequest, previous []models.ReviewerTr
 	return messages
 }
 
-// Keep the MR link compact on mobile while leaving room for both names.
 func notificationLinkText(mr models.MergeRequest) string {
-	const maxLinkLength = 30
-	const maxServiceLength = 14
+	const maxTitleLength = 30
 	const separator = " | "
 
 	project, _, _ := strings.Cut(mr.Reference, "!")
@@ -67,11 +65,9 @@ func notificationLinkText(mr models.MergeRequest) string {
 	}
 	title := strings.Join(strings.Fields(mr.Title), " ")
 	if title == "" {
-		return ellipsize(service, maxLinkLength)
+		return service
 	}
-	service = ellipsize(service, maxServiceLength)
-	remaining := maxLinkLength - len([]rune(service+separator))
-	return service + separator + ellipsize(title, remaining)
+	return service + separator + ellipsize(title, maxTitleLength)
 }
 
 func ellipsize(value string, limit int) string {

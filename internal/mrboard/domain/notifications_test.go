@@ -43,13 +43,13 @@ func TestReviewNotifications(t *testing.T) {
 
 func TestReviewNotificationsWithServiceAndTitle(t *testing.T) {
 	mr := models.MergeRequest{
-		ProjectID: 1, IID: 2, Reference: "team/service!2",
+		ProjectID: 1, IID: 2, Reference: "team/service-cascade-admin-frontend!2",
 		Title:     "Исправить\n расчёт лимита и проверить правила",
-		WebURL:    "https://gitlab.example/team/service/-/merge_requests/2",
+		WebURL:    "https://gitlab.example/team/service-cascade-admin-frontend/-/merge_requests/2",
 		Reviewers: []models.Reviewer{{Username: "reviewer", State: models.StateUnreviewed}},
 	}
 	got := ReviewNotifications([]models.MergeRequest{mr}, nil, map[string]string{"reviewer": "@reviewer"}, true)
-	want := []string{"👀 На ревью · @reviewer\nservice | Исправить расчёт ли…\n" + mr.WebURL}
+	want := []string{"👀 На ревью · @reviewer\nservice-cascade-admin-frontend | Исправить расчёт лимита и про…\n" + mr.WebURL}
 	if !slices.Equal(got, want) {
 		t.Fatalf("got %q, want %q", got, want)
 	}
