@@ -21,16 +21,14 @@ func (c *Client) SendBoardNotification(ctx context.Context, chatID int64, text s
 		link = `<a href="` + html.EscapeString(lines[2]) + `">` + link + "</a>"
 	}
 	if len(lines) == 4 && lines[3] != "" {
-		link += " | " + html.EscapeString(lines[3])
+		link = "\n" + link + "\n" + html.EscapeString(lines[3])
 	}
 	action, recipient, _ := strings.Cut(lines[0], " · ")
 	actionHTML := "<b>" + html.EscapeString(action) + "</b>"
 	if recipient != "" {
-		link = " · " + html.EscapeString(recipient) + "\n" + link
-	} else {
-		link = "\n" + link
+		actionHTML += " · " + html.EscapeString(recipient)
 	}
 	payload["parse_mode"] = "HTML"
-	payload["text"] = actionHTML + link
+	payload["text"] = actionHTML + "\n" + link
 	return c.call(ctx, "sendMessage", payload, nil)
 }

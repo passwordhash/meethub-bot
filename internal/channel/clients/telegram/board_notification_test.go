@@ -12,7 +12,7 @@ func TestBoardNotificationUsesStandardEmojiWithoutPreview(t *testing.T) {
 	const notification = "👀 На ревью · @reviewer\nproject!3\nhttps://gitlab.example/project/-/merge_requests/3"
 	expected := []string{
 		"<b>👀 На ревью</b> · @reviewer\n<a href=\"https://gitlab.example/project/-/merge_requests/3\">project!3</a>",
-		"<b>👀 На ревью</b> · @reviewer\n<a href=\"https://gitlab.example/project/-/merge_requests/3\">project!3</a> | Fix &lt;status&gt; &amp; preserve all of the title",
+		"<b>👀 На ревью</b> · @reviewer\n\n<a href=\"https://gitlab.example/project/-/merge_requests/3\">project!3</a>\nFix &lt;status&gt; &amp; preserve all of the title",
 	}
 	requests := 0
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
