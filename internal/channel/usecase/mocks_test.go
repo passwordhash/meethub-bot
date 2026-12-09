@@ -173,6 +173,20 @@ func (mr *MockChannelRepositoryMockRecorder) GetSchedules(arg0, arg1 any) *gomoc
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetSchedules", reflect.TypeOf((*MockChannelRepository)(nil).GetSchedules), arg0, arg1)
 }
 
+// SetBoardNotificationTitle mocks base method.
+func (m *MockChannelRepository) SetBoardNotificationTitle(arg0 context.Context, arg1 int64, arg2 bool) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetBoardNotificationTitle", arg0, arg1, arg2)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SetBoardNotificationTitle indicates an expected call of SetBoardNotificationTitle.
+func (mr *MockChannelRepositoryMockRecorder) SetBoardNotificationTitle(arg0, arg1, arg2 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetBoardNotificationTitle", reflect.TypeOf((*MockChannelRepository)(nil).SetBoardNotificationTitle), arg0, arg1, arg2)
+}
+
 // SetBoardPinLast mocks base method.
 func (m *MockChannelRepository) SetBoardPinLast(arg0 context.Context, arg1 int64, arg2 bool) error {
 	m.ctrl.T.Helper()
@@ -185,6 +199,20 @@ func (m *MockChannelRepository) SetBoardPinLast(arg0 context.Context, arg1 int64
 func (mr *MockChannelRepositoryMockRecorder) SetBoardPinLast(arg0, arg1, arg2 any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetBoardPinLast", reflect.TypeOf((*MockChannelRepository)(nil).SetBoardPinLast), arg0, arg1, arg2)
+}
+
+// SetBoardTextView mocks base method.
+func (m *MockChannelRepository) SetBoardTextView(arg0 context.Context, arg1 int64, arg2 bool) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetBoardTextView", arg0, arg1, arg2)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SetBoardTextView indicates an expected call of SetBoardTextView.
+func (mr *MockChannelRepositoryMockRecorder) SetBoardTextView(arg0, arg1, arg2 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetBoardTextView", reflect.TypeOf((*MockChannelRepository)(nil).SetBoardTextView), arg0, arg1, arg2)
 }
 
 // SetBoardView mocks base method.
@@ -215,18 +243,18 @@ func (mr *MockChannelRepositoryMockRecorder) SetDailyTime(arg0, arg1, arg2, arg3
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetDailyTime", reflect.TypeOf((*MockChannelRepository)(nil).SetDailyTime), arg0, arg1, arg2, arg3)
 }
 
-// SetLeadEnabled mocks base method.
-func (m *MockChannelRepository) SetLeadEnabled(arg0 context.Context, arg1 int64, arg2 bool) error {
+// SetLeadSettings mocks base method.
+func (m *MockChannelRepository) SetLeadSettings(arg0 context.Context, arg1 int64, arg2 bool, arg3 string) error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "SetLeadEnabled", arg0, arg1, arg2)
+	ret := m.ctrl.Call(m, "SetLeadSettings", arg0, arg1, arg2, arg3)
 	ret0, _ := ret[0].(error)
 	return ret0
 }
 
-// SetLeadEnabled indicates an expected call of SetLeadEnabled.
-func (mr *MockChannelRepositoryMockRecorder) SetLeadEnabled(arg0, arg1, arg2 any) *gomock.Call {
+// SetLeadSettings indicates an expected call of SetLeadSettings.
+func (mr *MockChannelRepositoryMockRecorder) SetLeadSettings(arg0, arg1, arg2, arg3 any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetLeadEnabled", reflect.TypeOf((*MockChannelRepository)(nil).SetLeadEnabled), arg0, arg1, arg2)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetLeadSettings", reflect.TypeOf((*MockChannelRepository)(nil).SetLeadSettings), arg0, arg1, arg2, arg3)
 }
 
 // SetParticipant mocks base method.
@@ -443,4 +471,96 @@ func (m *MockTelegramClient) VerifyChannel(arg0 context.Context, arg1, arg2 int6
 func (mr *MockTelegramClientMockRecorder) VerifyChannel(arg0, arg1, arg2 any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "VerifyChannel", reflect.TypeOf((*MockTelegramClient)(nil).VerifyChannel), arg0, arg1, arg2)
+}
+
+// MockboardSettings is a mock of boardSettings interface.
+type MockboardSettings struct {
+	ctrl     *gomock.Controller
+	recorder *MockboardSettingsMockRecorder
+	isgomock struct{}
+}
+
+// MockboardSettingsMockRecorder is the mock recorder for MockboardSettings.
+type MockboardSettingsMockRecorder struct {
+	mock *MockboardSettings
+}
+
+// NewMockboardSettings creates a new mock instance.
+func NewMockboardSettings(ctrl *gomock.Controller) *MockboardSettings {
+	mock := &MockboardSettings{ctrl: ctrl}
+	mock.recorder = &MockboardSettingsMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockboardSettings) EXPECT() *MockboardSettingsMockRecorder {
+	return m.recorder
+}
+
+// BoardChat mocks base method.
+func (m *MockboardSettings) BoardChat(arg0 context.Context, arg1 int64) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "BoardChat", arg0, arg1)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// BoardChat indicates an expected call of BoardChat.
+func (mr *MockboardSettingsMockRecorder) BoardChat(arg0, arg1 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "BoardChat", reflect.TypeOf((*MockboardSettings)(nil).BoardChat), arg0, arg1)
+}
+
+// SetBoardChat mocks base method.
+func (m *MockboardSettings) SetBoardChat(arg0 context.Context, arg1, arg2 int64) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetBoardChat", arg0, arg1, arg2)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SetBoardChat indicates an expected call of SetBoardChat.
+func (mr *MockboardSettingsMockRecorder) SetBoardChat(arg0, arg1, arg2 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetBoardChat", reflect.TypeOf((*MockboardSettings)(nil).SetBoardChat), arg0, arg1, arg2)
+}
+
+// MockboardChatVerifier is a mock of boardChatVerifier interface.
+type MockboardChatVerifier struct {
+	ctrl     *gomock.Controller
+	recorder *MockboardChatVerifierMockRecorder
+	isgomock struct{}
+}
+
+// MockboardChatVerifierMockRecorder is the mock recorder for MockboardChatVerifier.
+type MockboardChatVerifierMockRecorder struct {
+	mock *MockboardChatVerifier
+}
+
+// NewMockboardChatVerifier creates a new mock instance.
+func NewMockboardChatVerifier(ctrl *gomock.Controller) *MockboardChatVerifier {
+	mock := &MockboardChatVerifier{ctrl: ctrl}
+	mock.recorder = &MockboardChatVerifierMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockboardChatVerifier) EXPECT() *MockboardChatVerifierMockRecorder {
+	return m.recorder
+}
+
+// CanUseBoardChat mocks base method.
+func (m *MockboardChatVerifier) CanUseBoardChat(arg0 context.Context, arg1 int64) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CanUseBoardChat", arg0, arg1)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CanUseBoardChat indicates an expected call of CanUseBoardChat.
+func (mr *MockboardChatVerifierMockRecorder) CanUseBoardChat(arg0, arg1 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CanUseBoardChat", reflect.TypeOf((*MockboardChatVerifier)(nil).CanUseBoardChat), arg0, arg1)
 }

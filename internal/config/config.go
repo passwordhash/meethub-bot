@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/caarlos0/env/v11"
@@ -15,25 +16,31 @@ type Config struct {
 	MeetingURL string `env:"MEETING_URL,required"`
 }
 
-// GitLabConfig is optional: without it the MR board is off.
 type GitLabConfig struct {
-	URL          string        `env:"GITLAB_URL"`
-	Token        string        `env:"GITLAB_TOKEN"`
-	Group        string        `env:"GITLAB_GROUP"`
-	PollInterval time.Duration `env:"GITLAB_POLL_INTERVAL" envDefault:"90s"`
+	BoardV1Enabled bool              `env:"MR_BOARD_V1_ENABLED" envDefault:"false"`
+	URL            string            `env:"GITLAB_URL"`
+	Token          string            `env:"GITLAB_TOKEN"`
+	Group          string            `env:"GITLAB_GROUP"`
+	Groups         string            `env:"GITLAB_GROUPS"`
+	GroupTokens    map[string]string `env:"GITLAB_GROUP_TOKENS"`
+	PollInterval   time.Duration     `env:"GITLAB_POLL_INTERVAL" envDefault:"90s"`
 }
 
 const MinGitLabPollInterval = 30 * time.Second
 
 func (c GitLabConfig) Enabled() bool {
-	return c.URL != "" || c.Token != "" || c.Group != ""
+	return c.BoardV1Enabled
+}
+
+func (c GitLabConfig) BoardV2Available() bool {
+	return !c.BoardV1Enabled && c.URL != "" && c.Token != "" && (c.Group != "" || c.Groups != "")
 }
 
 func (c GitLabConfig) validate() error {
-	if !c.Enabled() {
+	if !c.Enabled() && !c.BoardV2Available() {
 		return nil
 	}
-	if c.URL == "" || c.Token == "" || c.Group == "" {
+	if c.URL == "" || c.Token == "" || (c.Group == "" && (c.Enabled() || c.Groups == "")) {
 		return fmt.Errorf("GITLAB_URL, GITLAB_TOKEN and GITLAB_GROUP must be set together")
 	}
 	parsed, err := url.Parse(c.URL)
@@ -43,7 +50,49 @@ func (c GitLabConfig) validate() error {
 	if c.PollInterval < MinGitLabPollInterval {
 		return fmt.Errorf("GITLAB_POLL_INTERVAL must be at least %s", MinGitLabPollInterval)
 	}
+	if c.BoardV2Available() {
+		_, err := c.BoardGroups()
+		return err
+	}
 	return nil
+}
+
+type GitLabGroup struct {
+	Path     string
+	Interval time.Duration
+}
+
+func (c GitLabConfig) TokenForGroup(path string) string {
+	if token := c.GroupTokens[path]; token != "" {
+		return token
+	}
+	return c.Token
+}
+
+func (c GitLabConfig) BoardGroups() ([]GitLabGroup, error) {
+	if c.Groups == "" {
+		return []GitLabGroup{{Path: c.Group, Interval: c.PollInterval}}, nil
+	}
+	var groups []GitLabGroup
+	seen := make(map[string]bool)
+	for _, entry := range strings.Split(c.Groups, ",") {
+		path, duration, explicit := strings.Cut(strings.TrimSpace(entry), "@")
+		path = strings.TrimSpace(path)
+		if path == "" || seen[path] {
+			return nil, fmt.Errorf("GITLAB_GROUPS must contain unique non-empty group paths")
+		}
+		interval := c.PollInterval
+		if explicit {
+			var err error
+			interval, err = time.ParseDuration(strings.TrimSpace(duration))
+			if err != nil || interval < MinGitLabPollInterval {
+				return nil, fmt.Errorf("GITLAB_GROUPS intervals must be at least %s", MinGitLabPollInterval)
+			}
+		}
+		seen[path] = true
+		groups = append(groups, GitLabGroup{Path: path, Interval: interval})
+	}
+	return groups, nil
 }
 
 type TelegramConfig struct {

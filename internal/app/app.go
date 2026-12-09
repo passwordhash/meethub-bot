@@ -12,6 +12,7 @@ import (
 	"github.com/passwordhash/cascade-hub-bot/internal/config"
 	"github.com/passwordhash/cascade-hub-bot/internal/mrboard/clients/gitlab"
 	"github.com/passwordhash/cascade-hub-bot/internal/mrboard/repository/postgres/boards"
+	"github.com/passwordhash/cascade-hub-bot/internal/mrboard/repository/postgres/boardv2"
 	mrBoardUseCase "github.com/passwordhash/cascade-hub-bot/internal/mrboard/usecase"
 	"github.com/passwordhash/cascade-hub-bot/internal/postgres"
 	publicationSlots "github.com/passwordhash/cascade-hub-bot/internal/publication/repository/postgres/slots"
@@ -26,7 +27,7 @@ import (
 type App struct {
 	channelUseCase *usecase.ChannelUseCase
 	lifecycle      *publicationUseCase.LifecycleUseCase
-	board          *mrBoardUseCase.BoardUseCase
+	board          interface{ Run(context.Context) error }
 	pool           *pgxpool.Pool
 }
 
@@ -76,7 +77,7 @@ func New(ctx context.Context) (*App, error) {
 		pool.Close()
 		return nil, fmt.Errorf("create publication lifecycle: %w", err)
 	}
-	var board *mrBoardUseCase.BoardUseCase
+	var board interface{ Run(context.Context) error }
 	if cfg.GitLab.Enabled() {
 		gitLabClient := gitlab.New(cfg.GitLab.URL, cfg.GitLab.Token, cfg.GitLab.Group)
 		board, err = mrBoardUseCase.NewBoardUseCase(gitLabClient, channelRepository, boards.New(getter), telegramClient, notifier, cfg.GitLab.PollInterval)
@@ -85,6 +86,25 @@ func New(ctx context.Context) (*App, error) {
 			return nil, fmt.Errorf("create MR board: %w", err)
 		}
 		channelUseCase.EnableMRBoard()
+	} else if cfg.GitLab.BoardV2Available() {
+		groups, err := cfg.GitLab.BoardGroups()
+		if err != nil {
+			pool.Close()
+			return nil, err
+		}
+		sources := make([]mrBoardUseCase.BoardSource, 0, len(groups))
+		for _, group := range groups {
+			sources = append(sources, mrBoardUseCase.BoardSource{
+				Group: group.Path, Client: gitlab.New(cfg.GitLab.URL, cfg.GitLab.TokenForGroup(group.Path), group.Path), Interval: group.Interval,
+			})
+		}
+		legacyGroup := cfg.GitLab.Group
+		if legacyGroup == "" {
+			legacyGroup = groups[0].Path
+		}
+		boardRepository := boardv2.New(pool)
+		board = mrBoardUseCase.NewBoardV2(sources, legacyGroup, boardRepository, telegramClient)
+		channelUseCase.EnableMRBoardV2(boardRepository, telegramClient)
 	}
 	return &App{channelUseCase: channelUseCase, lifecycle: lifecycle, board: board, pool: pool}, nil
 }

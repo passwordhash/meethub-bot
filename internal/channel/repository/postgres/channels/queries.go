@@ -32,7 +32,7 @@ func getChannelsQuery(filters models.GetChannelsFilters) (string, pgx.NamedArgs)
 
 func getSchedulesQuery(filters models.GetSchedulesFilters) (string, pgx.NamedArgs) {
 	query := `-- getSchedulesQuery
-SELECT channel_id, post_offset_minutes, daily_lead_enabled, schedule_reset_pending, schedule_checked_at, board_view, board_pin_last
+SELECT channel_id, post_offset_minutes, daily_lead_enabled, daily_fixed_lead_username, schedule_reset_pending, schedule_checked_at, board_view, board_pin_last, board_text_view, board_notification_title
 FROM channels`
 	args := pgx.NamedArgs{}
 	if filters.ChannelID != nil {
@@ -79,9 +79,22 @@ UPDATE channels SET post_offset_minutes = @minutes WHERE channel_id = @channel_i
 RETURNING channel_id`, pgx.NamedArgs{"channel_id": channelID, "minutes": minutes}
 }
 
-func setLeadEnabledQuery(channelID int64, enabled bool) (string, pgx.NamedArgs) {
-	return `-- setDailyLeadEnabled
-UPDATE channels SET daily_lead_enabled = @enabled WHERE channel_id = @channel_id
+func setLeadSettingsQuery(channelID int64, enabled bool, fixedUsername string) (string, pgx.NamedArgs) {
+	return `-- setDailyLeadSettings
+UPDATE channels SET daily_lead_enabled = @enabled, daily_fixed_lead_username = @fixed_username
+WHERE channel_id = @channel_id
+RETURNING channel_id`, pgx.NamedArgs{"channel_id": channelID, "enabled": enabled, "fixed_username": fixedUsername}
+}
+
+func setBoardTextViewQuery(channelID int64, enabled bool) (string, pgx.NamedArgs) {
+	return `-- setBoardTextViewQuery
+UPDATE channels SET board_text_view = @enabled WHERE channel_id = @channel_id
+RETURNING channel_id`, pgx.NamedArgs{"channel_id": channelID, "enabled": enabled}
+}
+
+func setBoardNotificationTitleQuery(channelID int64, enabled bool) (string, pgx.NamedArgs) {
+	return `-- setBoardNotificationTitleQuery
+UPDATE channels SET board_notification_title = @enabled WHERE channel_id = @channel_id
 RETURNING channel_id`, pgx.NamedArgs{"channel_id": channelID, "enabled": enabled}
 }
 

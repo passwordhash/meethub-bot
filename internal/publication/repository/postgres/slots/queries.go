@@ -89,7 +89,7 @@ func setStateQuery(id uuid.UUID, from, to models.State, channelMessageID, linked
 UPDATE publication_slots SET state = @state,
     channel_message_id = COALESCE(@channel_message_id, channel_message_id),
     linked_message_id = COALESCE(@linked_message_id, linked_message_id),
-    lead_user_id = COALESCE(@lead_user_id, lead_user_id),
+    lead_user_id = CASE WHEN @state = 'attempting' THEN @lead_user_id ELSE COALESCE(@lead_user_id, lead_user_id) END,
     published_at = CASE WHEN @state = 'published' THEN now() ELSE published_at END
 WHERE id = @id AND state = @from_state
 RETURNING id, channel_id, scheduled_at, state, channel_message_id, linked_message_id, lead_user_id, published_at`, pgx.NamedArgs{"id": id, "from_state": from, "state": to, "channel_message_id": channelMessageID, "linked_message_id": linkedMessageID, "lead_user_id": leadUserID}

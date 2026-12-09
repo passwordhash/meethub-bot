@@ -342,3 +342,196 @@ func (mr *MockboardNotifierMockRecorder) NotifyBoardProblem(arg0, arg1 any) *gom
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "NotifyBoardProblem", reflect.TypeOf((*MockboardNotifier)(nil).NotifyBoardProblem), arg0, arg1)
 }
+
+// MockboardV2Repository is a mock of boardV2Repository interface.
+type MockboardV2Repository struct {
+	ctrl     *gomock.Controller
+	recorder *MockboardV2RepositoryMockRecorder
+	isgomock struct{}
+}
+
+// MockboardV2RepositoryMockRecorder is the mock recorder for MockboardV2Repository.
+type MockboardV2RepositoryMockRecorder struct {
+	mock *MockboardV2Repository
+}
+
+// NewMockboardV2Repository creates a new mock instance.
+func NewMockboardV2Repository(ctrl *gomock.Controller) *MockboardV2Repository {
+	mock := &MockboardV2Repository{ctrl: ctrl}
+	mock.recorder = &MockboardV2RepositoryMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockboardV2Repository) EXPECT() *MockboardV2RepositoryMockRecorder {
+	return m.recorder
+}
+
+// DeleteNotification mocks base method.
+func (m *MockboardV2Repository) DeleteNotification(arg0 context.Context, arg1 int64) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeleteNotification", arg0, arg1)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// DeleteNotification indicates an expected call of DeleteNotification.
+func (mr *MockboardV2RepositoryMockRecorder) DeleteNotification(arg0, arg1 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteNotification", reflect.TypeOf((*MockboardV2Repository)(nil).DeleteNotification), arg0, arg1)
+}
+
+// GetNotifications mocks base method.
+func (m *MockboardV2Repository) GetNotifications(arg0 context.Context, arg1 int64) ([]models0.BoardNotification, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetNotifications", arg0, arg1)
+	ret0, _ := ret[0].([]models0.BoardNotification)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetNotifications indicates an expected call of GetNotifications.
+func (mr *MockboardV2RepositoryMockRecorder) GetNotifications(arg0, arg1 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetNotifications", reflect.TypeOf((*MockboardV2Repository)(nil).GetNotifications), arg0, arg1)
+}
+
+// GetTargets mocks base method.
+func (m *MockboardV2Repository) GetTargets(arg0 context.Context) ([]models0.BoardTarget, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetTargets", arg0)
+	ret0, _ := ret[0].([]models0.BoardTarget)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetTargets indicates an expected call of GetTargets.
+func (mr *MockboardV2RepositoryMockRecorder) GetTargets(arg0 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetTargets", reflect.TypeOf((*MockboardV2Repository)(nil).GetTargets), arg0)
+}
+
+// SaveMessage mocks base method.
+func (m *MockboardV2Repository) SaveMessage(arg0 context.Context, arg1 models0.BoardTarget) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SaveMessage", arg0, arg1)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SaveMessage indicates an expected call of SaveMessage.
+func (mr *MockboardV2RepositoryMockRecorder) SaveMessage(arg0, arg1 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SaveMessage", reflect.TypeOf((*MockboardV2Repository)(nil).SaveMessage), arg0, arg1)
+}
+
+// SaveObservation mocks base method.
+func (m *MockboardV2Repository) SaveObservation(arg0 context.Context, arg1 models0.BoardTarget, arg2 models0.BoardSnapshot, arg3 []string) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SaveObservation", arg0, arg1, arg2, arg3)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// SaveObservation indicates an expected call of SaveObservation.
+func (mr *MockboardV2RepositoryMockRecorder) SaveObservation(arg0, arg1, arg2, arg3 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SaveObservation", reflect.TypeOf((*MockboardV2Repository)(nil).SaveObservation), arg0, arg1, arg2, arg3)
+}
+
+// MockboardV2Client is a mock of boardV2Client interface.
+type MockboardV2Client struct {
+	ctrl     *gomock.Controller
+	recorder *MockboardV2ClientMockRecorder
+	isgomock struct{}
+}
+
+// MockboardV2ClientMockRecorder is the mock recorder for MockboardV2Client.
+type MockboardV2ClientMockRecorder struct {
+	mock *MockboardV2Client
+}
+
+// NewMockboardV2Client creates a new mock instance.
+func NewMockboardV2Client(ctrl *gomock.Controller) *MockboardV2Client {
+	mock := &MockboardV2Client{ctrl: ctrl}
+	mock.recorder = &MockboardV2ClientMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockboardV2Client) EXPECT() *MockboardV2ClientMockRecorder {
+	return m.recorder
+}
+
+// EditBoard mocks base method.
+func (m *MockboardV2Client) EditBoard(arg0 context.Context, arg1, arg2 int64, arg3 string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "EditBoard", arg0, arg1, arg2, arg3)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// EditBoard indicates an expected call of EditBoard.
+func (mr *MockboardV2ClientMockRecorder) EditBoard(arg0, arg1, arg2, arg3 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "EditBoard", reflect.TypeOf((*MockboardV2Client)(nil).EditBoard), arg0, arg1, arg2, arg3)
+}
+
+// PinBoard mocks base method.
+func (m *MockboardV2Client) PinBoard(arg0 context.Context, arg1, arg2 int64) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "PinBoard", arg0, arg1, arg2)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// PinBoard indicates an expected call of PinBoard.
+func (mr *MockboardV2ClientMockRecorder) PinBoard(arg0, arg1, arg2 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PinBoard", reflect.TypeOf((*MockboardV2Client)(nil).PinBoard), arg0, arg1, arg2)
+}
+
+// PinnedMessageID mocks base method.
+func (m *MockboardV2Client) PinnedMessageID(arg0 context.Context, arg1 int64) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "PinnedMessageID", arg0, arg1)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// PinnedMessageID indicates an expected call of PinnedMessageID.
+func (mr *MockboardV2ClientMockRecorder) PinnedMessageID(arg0, arg1 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PinnedMessageID", reflect.TypeOf((*MockboardV2Client)(nil).PinnedMessageID), arg0, arg1)
+}
+
+// SendBoard mocks base method.
+func (m *MockboardV2Client) SendBoard(arg0 context.Context, arg1 int64, arg2 string) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SendBoard", arg0, arg1, arg2)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// SendBoard indicates an expected call of SendBoard.
+func (mr *MockboardV2ClientMockRecorder) SendBoard(arg0, arg1, arg2 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SendBoard", reflect.TypeOf((*MockboardV2Client)(nil).SendBoard), arg0, arg1, arg2)
+}
+
+// SendBoardNotification mocks base method.
+func (m *MockboardV2Client) SendBoardNotification(arg0 context.Context, arg1 int64, arg2 string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SendBoardNotification", arg0, arg1, arg2)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SendBoardNotification indicates an expected call of SendBoardNotification.
+func (mr *MockboardV2ClientMockRecorder) SendBoardNotification(arg0, arg1, arg2 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SendBoardNotification", reflect.TypeOf((*MockboardV2Client)(nil).SendBoardNotification), arg0, arg1, arg2)
+}

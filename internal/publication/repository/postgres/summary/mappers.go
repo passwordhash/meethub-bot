@@ -7,7 +7,7 @@ func entitiesToModels(entities []partEntity) ([]models.SummaryPart, error) {
 	for _, entity := range entities {
 		part, ok := entity.toModel()
 		if !ok {
-			return nil, errExpired
+			return nil, models.ErrSummaryExpired
 		}
 		parts = append(parts, part)
 	}

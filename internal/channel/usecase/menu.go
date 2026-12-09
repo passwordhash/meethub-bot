@@ -22,6 +22,8 @@ const (
 	pendingPostOffset  pendingKind = 2
 	pendingIgnoredUser pendingKind = 3
 	pendingParticipant pendingKind = 4
+	pendingBoardChat   pendingKind = 5
+	pendingFixedLead   pendingKind = 6
 )
 
 type pendingInput struct {
@@ -31,41 +33,53 @@ type pendingInput struct {
 }
 
 const (
-	actionList              = "list"
-	actionChannel           = "ch"
-	actionDay               = "day"
-	actionRemoveDay         = "del"
-	actionOffset            = "off"
-	actionOffsetPreset      = "offp"
-	actionOffsetCustom      = "offc"
-	actionLead              = "host"
-	actionIgnored           = "ign"
-	actionIgnoreAdd         = "igna"
-	actionIgnoreRemove      = "ignd"
-	actionParticipants      = "prt"
-	actionParticipantAdd    = "prta"
-	actionParticipantRemove = "prtd"
-	actionBoardView         = "view"
-	actionBoardPinLast      = "pinlast"
-	staleButtonResponse     = "Эта кнопка устарела. Откройте /start."
+	actionList                   = "list"
+	actionChannel                = "ch"
+	actionDay                    = "day"
+	actionRemoveDay              = "del"
+	actionOffset                 = "off"
+	actionOffsetPreset           = "offp"
+	actionOffsetCustom           = "offc"
+	actionLead                   = "host"
+	actionLeadMode               = "hostmode"
+	actionLeadFixed              = "hostfixed"
+	actionIgnored                = "ign"
+	actionIgnoreAdd              = "igna"
+	actionIgnoreRemove           = "ignd"
+	actionParticipants           = "prt"
+	actionParticipantAdd         = "prta"
+	actionParticipantRemove      = "prtd"
+	actionBoardView              = "view"
+	actionBoardTextView          = "boardtext"
+	actionBoardNotificationTitle = "boardnotifytitle"
+	actionBoardPinLast           = "pinlast"
+	actionBoardChat              = "boardchat"
+	actionBoardChatClear         = "boardoff"
+	staleButtonResponse          = "Эта кнопка устарела. Откройте /start."
 )
 
 var callbackArgumentCounts = map[string]int{
-	actionChannel:           0,
-	actionDay:               1,
-	actionRemoveDay:         1,
-	actionOffset:            0,
-	actionOffsetPreset:      1,
-	actionOffsetCustom:      0,
-	actionLead:              1,
-	actionIgnored:           0,
-	actionIgnoreAdd:         0,
-	actionIgnoreRemove:      1,
-	actionParticipants:      0,
-	actionParticipantAdd:    0,
-	actionParticipantRemove: 1,
-	actionBoardView:         0,
-	actionBoardPinLast:      1,
+	actionChannel:                0,
+	actionDay:                    1,
+	actionRemoveDay:              1,
+	actionOffset:                 0,
+	actionOffsetPreset:           1,
+	actionOffsetCustom:           0,
+	actionLead:                   0,
+	actionLeadMode:               1,
+	actionLeadFixed:              0,
+	actionIgnored:                0,
+	actionIgnoreAdd:              0,
+	actionIgnoreRemove:           1,
+	actionParticipants:           0,
+	actionParticipantAdd:         0,
+	actionParticipantRemove:      1,
+	actionBoardView:              0,
+	actionBoardTextView:          1,
+	actionBoardNotificationTitle: 1,
+	actionBoardPinLast:           1,
+	actionBoardChat:              0,
+	actionBoardChatClear:         0,
 }
 
 var weekdaysFromMonday = []time.Weekday{time.Monday, time.Tuesday, time.Wednesday, time.Thursday, time.Friday, time.Saturday, time.Sunday}
@@ -115,13 +129,9 @@ func (u *ChannelUseCase) sendChannelScreen(ctx context.Context, chatID, channelI
 		}
 		keyboard = append(keyboard, []models.InlineButton{{Text: weekdayLabel(weekday) + " · " + startsAt, CallbackData: callbackData(actionDay, channelID, strconv.Itoa(int(weekday)))}})
 	}
-	leadText, leadTarget := "👤 Ведущий: вкл.", "off"
-	if !schedule.LeadEnabled {
-		leadText, leadTarget = "👤 Ведущий: выкл.", "on"
-	}
 	keyboard = append(keyboard,
 		[]models.InlineButton{{Text: fmt.Sprintf("⏱ Пост за %d мин", schedule.PostOffsetMinutes), CallbackData: callbackData(actionOffset, channelID)}},
-		[]models.InlineButton{{Text: leadText, CallbackData: callbackData(actionLead, channelID, leadTarget)}},
+		[]models.InlineButton{{Text: "👤 Ведущий", CallbackData: callbackData(actionLead, channelID)}},
 		[]models.InlineButton{{Text: "🚫 Игнор-лист", CallbackData: callbackData(actionIgnored, channelID)}},
 	)
 	if u.mrBoard {
@@ -135,6 +145,22 @@ func (u *ChannelUseCase) sendChannelScreen(ctx context.Context, chatID, channelI
 		keyboard = append(keyboard,
 			[]models.InlineButton{{Text: "Доска MR — последний закреп: " + pinText, CallbackData: callbackData(actionBoardPinLast, channelID, pinTarget)}},
 			[]models.InlineButton{{Text: "🎲 Доска: " + schedule.BoardView.Label(), CallbackData: callbackData(actionBoardView, channelID)}},
+		)
+	}
+	if u.boardSettings != nil {
+		notificationFormat, nextNotificationFormat := "минималистичный формат", "on"
+		if schedule.BoardNotificationTitle {
+			notificationFormat, nextNotificationFormat = "сервис и название MR", "off"
+		}
+		format, nextFormat := "таблица", "on"
+		if schedule.BoardTextView {
+			format, nextFormat = "текстовый список", "off"
+		}
+		keyboard = append(keyboard,
+			[]models.InlineButton{{Text: "Группировка MR: " + schedule.BoardView.Label(), CallbackData: callbackData(actionBoardView, channelID)}},
+			[]models.InlineButton{{Text: "Формат доски MR: " + format, CallbackData: callbackData(actionBoardTextView, channelID, nextFormat)}},
+			[]models.InlineButton{{Text: "Уведомления MR: " + notificationFormat, CallbackData: callbackData(actionBoardNotificationTitle, channelID, nextNotificationFormat)}},
+			[]models.InlineButton{{Text: "Чат доски MR", CallbackData: callbackData(actionBoardChat, channelID)}},
 		)
 	}
 	keyboard = append(keyboard, []models.InlineButton{{Text: "⬅️ Каналы", CallbackData: "ui:" + actionList}})
@@ -165,7 +191,13 @@ func (u *ChannelUseCase) handleCallback(ctx context.Context, update models.Updat
 	action, arguments := parts[1], parts[3:]
 	argumentCount, known := callbackArgumentCounts[action]
 	// Manual mapping is dormant; reject callbacks from old keyboards too.
-	if (strings.HasPrefix(action, actionParticipants) && (!u.mrBoard || !u.manualParticipants)) || ((action == actionBoardView || action == actionBoardPinLast) && !u.mrBoard) {
+	if (strings.HasPrefix(action, actionParticipants) && (!u.mrBoard || !u.manualParticipants)) || (action == actionBoardPinLast && !u.mrBoard) {
+		known = false
+	}
+	if action == actionBoardView && !u.mrBoard && u.boardSettings == nil {
+		known = false
+	}
+	if (action == actionBoardChat || action == actionBoardChatClear || action == actionBoardTextView || action == actionBoardNotificationTitle) && u.boardSettings == nil {
 		known = false
 	}
 	channelID, err := strconv.ParseInt(parts[2], 10, 64)
@@ -188,7 +220,16 @@ func (u *ChannelUseCase) handleCallback(ctx context.Context, update models.Updat
 		u.pending[chatID] = pendingInput{kind: pendingPostOffset, channelID: channelID}
 		return u.telegram.SendKeyboard(ctx, chatID, fmt.Sprintf("Отправьте целое число минут от 0 до %d: за сколько до дейлика выйдет пост.", models.MaxPostOffsetMinutes), [][]models.InlineButton{{cancelButton(channelID)}})
 	case actionLead:
-		return u.setLeadFromButton(ctx, chatID, channelID, arguments[0])
+		return u.sendLeadMenu(ctx, chatID, channelID)
+	case actionLeadMode:
+		if arguments[0] != "random" && arguments[0] != "off" {
+			return u.telegram.Send(ctx, chatID, staleButtonResponse)
+		}
+		return u.saveLeadSettings(ctx, chatID, channelID, arguments[0] == "random", "")
+	case actionLeadFixed:
+		u.pending[chatID] = pendingInput{kind: pendingFixedLead, channelID: channelID}
+		back := models.InlineButton{Text: "Отмена", CallbackData: callbackData(actionLead, channelID)}
+		return u.telegram.SendKeyboard(ctx, chatID, "Отправьте @username ведущего, например @team_lead.", [][]models.InlineButton{{back}})
 	case actionIgnored:
 		return u.sendIgnoredUsers(ctx, chatID, channelID)
 	case actionIgnoreAdd:
@@ -207,6 +248,26 @@ func (u *ChannelUseCase) handleCallback(ctx context.Context, update models.Updat
 		return u.removeParticipant(ctx, chatID, channelID, arguments[0])
 	case actionBoardView:
 		return u.cycleBoardView(ctx, chatID, channelID)
+	case actionBoardTextView:
+		if arguments[0] != "on" && arguments[0] != "off" {
+			return u.telegram.Send(ctx, chatID, staleButtonResponse)
+		}
+		if err := u.repository.SetBoardTextView(ctx, channelID, arguments[0] == "on"); err != nil {
+			return u.failChannelAction(ctx, chatID, channelID, err, "Не удалось сохранить формат доски.")
+		}
+		return u.sendChannelScreen(ctx, chatID, channelID, "")
+	case actionBoardNotificationTitle:
+		if arguments[0] != "on" && arguments[0] != "off" {
+			return u.telegram.Send(ctx, chatID, staleButtonResponse)
+		}
+		if err := u.repository.SetBoardNotificationTitle(ctx, channelID, arguments[0] == "on"); err != nil {
+			return u.failChannelAction(ctx, chatID, channelID, err, "Не удалось сохранить формат уведомлений MR.")
+		}
+		return u.sendChannelScreen(ctx, chatID, channelID, "")
+	case actionBoardChat:
+		return u.askBoardChat(ctx, chatID, channelID)
+	case actionBoardChatClear:
+		return u.clearBoardChat(ctx, chatID, channelID)
 	case actionBoardPinLast:
 		if arguments[0] != "on" && arguments[0] != "off" {
 			return u.telegram.Send(ctx, chatID, staleButtonResponse)
@@ -286,14 +347,32 @@ func (u *ChannelUseCase) savePostOffset(ctx context.Context, chatID, channelID i
 	return u.sendChannelScreen(ctx, chatID, channelID, "")
 }
 
-func (u *ChannelUseCase) setLeadFromButton(ctx context.Context, chatID, channelID int64, target string) error {
-	if target != "on" && target != "off" {
-		return u.telegram.Send(ctx, chatID, staleButtonResponse)
+func (u *ChannelUseCase) sendLeadMenu(ctx context.Context, chatID, channelID int64) error {
+	schedule, err := u.scheduleForChannel(ctx, channelID)
+	if err != nil {
+		return u.failChannelAction(ctx, chatID, channelID, err, "Не удалось прочитать настройку ведущего.")
 	}
-	if err := u.repository.SetLeadEnabled(ctx, channelID, target == "on"); err != nil {
+	status := "Случайный из авторов отчётов"
+	if !schedule.LeadEnabled {
+		status = "Выключен"
+	} else if schedule.FixedLeadUsername != "" {
+		status = "Назначен @" + schedule.FixedLeadUsername
+	}
+	keyboard := [][]models.InlineButton{
+		{{Text: "Назначить ведущего", CallbackData: callbackData(actionLeadFixed, channelID)}},
+		{{Text: "Выбирать случайно", CallbackData: callbackData(actionLeadMode, channelID, "random")}},
+		{{Text: "Выключить", CallbackData: callbackData(actionLeadMode, channelID, "off")}},
+		{{Text: "⬅️ Настройки канала", CallbackData: callbackData(actionChannel, channelID)}},
+	}
+	return u.telegram.SendKeyboard(ctx, chatID, "Ведущий дейликов\n"+status, keyboard)
+}
+
+func (u *ChannelUseCase) saveLeadSettings(ctx context.Context, chatID, channelID int64, enabled bool, fixedUsername string) error {
+	if err := u.repository.SetLeadSettings(ctx, channelID, enabled, fixedUsername); err != nil {
 		return u.failChannelAction(ctx, chatID, channelID, err, "Не удалось сохранить настройку ведущего.")
 	}
-	return u.sendChannelScreen(ctx, chatID, channelID, "")
+	delete(u.pending, chatID)
+	return u.sendLeadMenu(ctx, chatID, channelID)
 }
 
 // cycleBoardView switches the MR board to the next grouping view; the board re-renders on the next GitLab poll.
@@ -386,6 +465,8 @@ func (u *ChannelUseCase) addParticipant(ctx context.Context, chatID int64, parti
 
 func (u *ChannelUseCase) handlePendingInput(ctx context.Context, chatID int64, input pendingInput, text string) error {
 	switch input.kind {
+	case pendingBoardChat:
+		return u.saveBoardChat(ctx, chatID, input.channelID, text)
 	case pendingDailyTime:
 		startsAt, err := models.ParseStartsAt(text)
 		if err != nil {
@@ -393,6 +474,12 @@ func (u *ChannelUseCase) handlePendingInput(ctx context.Context, chatID int64, i
 		}
 		delete(u.pending, chatID)
 		return u.saveDailyTime(ctx, chatID, input, startsAt)
+	case pendingFixedLead:
+		username := strings.TrimPrefix(text, "@")
+		if !models.ValidLeadUsername(username) {
+			return u.telegram.Send(ctx, chatID, "Отправьте @username ведущего, например @team_lead.")
+		}
+		return u.saveLeadSettings(ctx, chatID, input.channelID, true, username)
 	case pendingIgnoredUser:
 		userID, err := strconv.ParseInt(text, 10, 64)
 		if err != nil || models.ValidateUserID(userID) != nil {

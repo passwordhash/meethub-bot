@@ -18,10 +18,12 @@ func TestSummaryDispatcherTick(t *testing.T) {
 		name     string
 		linkedID *int64
 		parts    []pubmodels.SummaryPart
+		partsErr error
 		wantCall bool
 	}{
 		{name: "no link", parts: []pubmodels.SummaryPart{{Status: "pending"}}},
 		{name: "linked pending", linkedID: &linked, parts: []pubmodels.SummaryPart{{Status: "pending"}}, wantCall: true},
+		{name: "expired summary ignored", linkedID: &linked, partsErr: pubmodels.ErrSummaryExpired},
 		{name: "sent repeat", linkedID: &linked, parts: []pubmodels.SummaryPart{{Status: "sent"}}},
 		{name: "unknown no retry", linkedID: &linked, parts: []pubmodels.SummaryPart{{Status: "unknown"}}},
 	}
@@ -33,7 +35,7 @@ func TestSummaryDispatcherTick(t *testing.T) {
 			delivery := NewMocksummaryDelivery(ctrl)
 			slots.EXPECT().GetSlots(gomock.Any(), gomock.Any()).Return([]pubmodels.Slot{{ID: id, State: pubmodels.StatePublished, LinkedMessageID: tt.linkedID}}, nil)
 			if tt.linkedID != nil {
-				parts.EXPECT().GetSummaryParts(gomock.Any(), gomock.Any()).Return(tt.parts, nil)
+				parts.EXPECT().GetSummaryParts(gomock.Any(), gomock.Any()).Return(tt.parts, tt.partsErr)
 			}
 			if tt.wantCall {
 				delivery.EXPECT().DeliverSummary(gomock.Any(), id).Return(nil)

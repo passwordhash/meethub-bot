@@ -23,6 +23,8 @@ type ChannelUseCase struct {
 	now                func() time.Time
 	manualParticipants bool // Disabled while GitLab profiles supply the mapping.
 	mrBoard            bool
+	boardSettings      boardSettings
+	boardVerifier      boardChatVerifier
 }
 
 func NewChannelUseCase(ownerID int64, repository ChannelRepository, slots slotRepository, telegram TelegramClient, processor updateProcessor) *ChannelUseCase {

@@ -267,7 +267,7 @@ func titleOf(section models.Section) string {
 }
 
 // renderByBalls gives each section one table, rows by waiting age.
-func renderByBalls(sorted []Item, participants map[string]string, now time.Time) []string {
+func renderByBalls(sorted []Item, participants map[string]string, now time.Time, renderRows func([]string, [][]string) string) []string {
 	var blocks []string
 	for _, section := range sectionTitles {
 		rows := make([][]string, 0, len(sorted))
@@ -277,7 +277,7 @@ func renderByBalls(sorted []Item, participants map[string]string, now time.Time)
 			}
 		}
 		if len(rows) > 0 {
-			blocks = append(blocks, "**"+section.title+"**\n\n"+table(ballsHeader, rows))
+			blocks = append(blocks, "**"+section.title+"**\n\n"+renderRows(ballsHeader, rows))
 		}
 	}
 	return blocks
@@ -285,7 +285,7 @@ func renderByBalls(sorted []Item, participants map[string]string, now time.Time)
 
 // renderByReviewer splits the waiting sections into a block per person who owes action:
 // a merge request with several waiting reviewers appears in each of their blocks.
-func renderByReviewer(sorted []Item, participants map[string]string, now time.Time) []string {
+func renderByReviewer(sorted []Item, participants map[string]string, now time.Time, renderRows func([]string, [][]string) string) []string {
 	var blocks []string
 	reviewerOrder := []string{}
 	rowsByReviewer := map[string][][]string{}
@@ -319,17 +319,17 @@ func renderByReviewer(sorted []Item, participants map[string]string, now time.Ti
 	if len(reviewerOrder) > 0 {
 		blocks = append(blocks, "**"+titleOf(models.SectionAwaitingReview)+"**")
 		for _, username := range reviewerOrder {
-			blocks = append(blocks, "**"+person(username, participants)+" смотрит**\n\n"+table(ballsHeader, rowsByReviewer[username]))
+			blocks = append(blocks, "**"+person(username, participants)+" смотрит**\n\n"+renderRows(ballsHeader, rowsByReviewer[username]))
 		}
 	}
 	if len(authorOrder) > 0 {
 		blocks = append(blocks, "**"+titleOf(models.SectionAwaitingChanges)+"**")
 		for _, author := range authorOrder {
-			blocks = append(blocks, "**"+person(author, participants)+" должен**\n\n"+table(ballsHeader, rowsByAuthor[author]))
+			blocks = append(blocks, "**"+person(author, participants)+" должен**\n\n"+renderRows(ballsHeader, rowsByAuthor[author]))
 		}
 	}
 	if len(approvedRows) > 0 {
-		blocks = append(blocks, "**"+titleOf(models.SectionApproved)+"**\n\n"+table(ballsHeader, approvedRows))
+		blocks = append(blocks, "**"+titleOf(models.SectionApproved)+"**\n\n"+renderRows(ballsHeader, approvedRows))
 	}
 	return blocks
 }
@@ -337,7 +337,7 @@ func renderByReviewer(sorted []Item, participants map[string]string, now time.Ti
 var projectHeader = []string{"MR", "Титул", "⚡", "Кто", "⏱"}
 
 // renderByProject gives each project one table, projects in alphabetical order, the ball as a row badge.
-func renderByProject(sorted []Item, participants map[string]string, now time.Time) []string {
+func renderByProject(sorted []Item, participants map[string]string, now time.Time, renderRows func([]string, [][]string) string) []string {
 	projects := []string{}
 	rowsByProject := map[string][][]string{}
 	for _, item := range sorted {
@@ -356,7 +356,7 @@ func renderByProject(sorted []Item, participants map[string]string, now time.Tim
 	sort.Strings(projects)
 	blocks := make([]string, 0, len(projects))
 	for _, project := range projects {
-		blocks = append(blocks, "**"+project+"**\n\n"+table(projectHeader, rowsByProject[project]))
+		blocks = append(blocks, "**"+project+"**\n\n"+renderRows(projectHeader, rowsByProject[project]))
 	}
 	return blocks
 }
@@ -374,15 +374,23 @@ func sortedItems(items []Item) []Item {
 
 // RenderBody lays out the board in the channel's view; longest waiting merge requests come first.
 func RenderBody(items []Item, participants map[string]string, view channelmodels.BoardView, now time.Time) string {
+	return RenderBoardBody(items, participants, view, false, now)
+}
+
+func RenderBoardBody(items []Item, participants map[string]string, view channelmodels.BoardView, textView bool, now time.Time) string {
+	renderRows := table
+	if textView {
+		renderRows = textList
+	}
 	sorted := sortedItems(items)
 	var blocks []string
 	switch view {
 	case channelmodels.BoardViewReviewer:
-		blocks = renderByReviewer(sorted, participants, now)
+		blocks = renderByReviewer(sorted, participants, now, renderRows)
 	case channelmodels.BoardViewProject:
-		blocks = renderByProject(sorted, participants, now)
+		blocks = renderByProject(sorted, participants, now, renderRows)
 	default:
-		blocks = renderByBalls(sorted, participants, now)
+		blocks = renderByBalls(sorted, participants, now, renderRows)
 	}
 	if len(blocks) == 0 {
 		return "Открытых MR команды нет."

@@ -11,8 +11,6 @@ import (
 	"github.com/passwordhash/cascade-hub-bot/internal/publication/models"
 )
 
-var errExpired = errors.New("summary parts expired and cannot be delivered")
-
 type Repository struct{ getter postgres.Getter }
 
 func New(getter postgres.Getter) *Repository { return &Repository{getter: getter} }

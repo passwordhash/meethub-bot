@@ -69,7 +69,7 @@ func (u *SchedulerUseCase) processSchedule(ctx context.Context, schedule channel
 			continue
 		}
 		if occurrence.Due {
-			if err := u.publishIfUnclaimed(ctx, schedule.ChannelID, occurrence.StartsAt, schedule.LeadEnabled); err != nil {
+			if err := u.publishIfUnclaimed(ctx, schedule.ChannelID, occurrence.StartsAt, schedule); err != nil {
 				return err
 			}
 		}
@@ -89,7 +89,7 @@ func (u *SchedulerUseCase) dateClaimed(ctx context.Context, channelID int64, sta
 	return len(slots) > 0, nil
 }
 
-func (u *SchedulerUseCase) publishIfUnclaimed(ctx context.Context, channelID int64, startsAt time.Time, leadEnabled bool) error {
+func (u *SchedulerUseCase) publishIfUnclaimed(ctx context.Context, channelID int64, startsAt time.Time, settings channelmodels.Schedule) error {
 	slot, err := u.slots.Create(ctx, channelID, startsAt)
 	if err != nil {
 		return fmt.Errorf("create due publication slot: %w", err)
@@ -97,7 +97,7 @@ func (u *SchedulerUseCase) publishIfUnclaimed(ctx context.Context, channelID int
 	if slot.State != pubmodels.StatePlanned {
 		return nil
 	}
-	remaining, publishErr := u.publish(ctx, slot, leadEnabled)
+	remaining, publishErr := u.publish(ctx, slot, settings)
 	if publishErr == nil {
 		return nil
 	}
@@ -111,8 +111,8 @@ func (u *SchedulerUseCase) publishIfUnclaimed(ctx context.Context, channelID int
 	return u.alertPublishProblem(ctx, slot)
 }
 
-func (u *SchedulerUseCase) publish(ctx context.Context, slot pubmodels.Slot, leadEnabled bool) (pubmodels.Slot, error) {
-	prepared, err := u.prepare.Prepare(ctx, slot.ChannelID, slot.ScheduledAt, leadEnabled)
+func (u *SchedulerUseCase) publish(ctx context.Context, slot pubmodels.Slot, settings channelmodels.Schedule) (pubmodels.Slot, error) {
+	prepared, err := u.prepare.Prepare(ctx, slot.ChannelID, slot.ScheduledAt, settings)
 	if err != nil {
 		return slot, fmt.Errorf("prepare scheduled publication: %w", err)
 	}

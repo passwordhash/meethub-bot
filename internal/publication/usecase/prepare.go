@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	channelmodels "github.com/passwordhash/cascade-hub-bot/internal/channel/models"
 	pubdomain "github.com/passwordhash/cascade-hub-bot/internal/publication/domain"
 	pubmodels "github.com/passwordhash/cascade-hub-bot/internal/publication/models"
 	reportdomain "github.com/passwordhash/cascade-hub-bot/internal/report/domain"
@@ -27,7 +28,7 @@ func NewPrepareUseCase(slots slotRepository, reports reportRepository, summaries
 	return &PrepareUseCase{slots: slots, reports: reports, summaries: summaries}
 }
 
-func (u *PrepareUseCase) Prepare(ctx context.Context, channelID int64, scheduledAt time.Time, leadEnabled bool) (Prepared, error) {
+func (u *PrepareUseCase) Prepare(ctx context.Context, channelID int64, scheduledAt time.Time, settings channelmodels.Schedule) (Prepared, error) {
 	slot, err := u.slots.Create(ctx, channelID, scheduledAt)
 	if err != nil {
 		return Prepared{}, err
@@ -46,7 +47,7 @@ func (u *PrepareUseCase) Prepare(ctx context.Context, channelID int64, scheduled
 		}
 	}
 	if source == nil {
-		return Prepared{Slot: slot}, nil
+		return prepareWithoutReports(slot, settings), nil
 	}
 	if err = u.reports.CreateSnapshot(ctx, slot.ID, source.ID); err != nil {
 		return Prepared{}, err
@@ -60,37 +61,27 @@ func (u *PrepareUseCase) Prepare(ctx context.Context, channelID int64, scheduled
 	for _, snapshot := range snapshots {
 		snapshotReports = append(snapshotReports, reportmodels.Report{AuthorID: snapshot.AuthorID, Author: snapshot.Author, Text: snapshot.Text})
 	}
-	var lead *reportmodels.Report
-	if !leadEnabled {
-		lead = nil
-	} else if slot.LeadUserID != nil {
-		for i := range snapshotReports {
-			if snapshotReports[i].AuthorID == *slot.LeadUserID {
-				lead = &snapshotReports[i]
-				break
+	prepared := prepareWithoutReports(slot, settings)
+	if settings.LeadEnabled && prepared.Lead == nil {
+		if slot.LeadUserID == nil {
+			lead, err := SelectLead(snapshotReports, previousLead(source))
+			if err != nil {
+				return Prepared{}, err
+			}
+			var leadID *int64
+			if lead != nil {
+				leadID = &lead.AuthorID
+			}
+			slot, err = u.slots.SetLead(ctx, slot.ID, leadID)
+			if err != nil {
+				return Prepared{}, err
 			}
 		}
-	} else {
-		lead, err = SelectLead(snapshotReports, previousLead(source))
-		if err != nil {
-			return Prepared{}, err
-		}
-		var leadID *int64
-		if lead != nil {
-			value := lead.AuthorID
-			leadID = &value
-		}
-		slot, err = u.slots.SetLead(ctx, slot.ID, leadID)
-		if err != nil {
-			return Prepared{}, err
-		}
+		prepared.Slot = slot
 		if slot.LeadUserID != nil {
-			lead = nil
-			for i := range snapshotReports {
-				if snapshotReports[i].AuthorID == *slot.LeadUserID {
-					lead = &snapshotReports[i]
-					break
-				}
+			prepared.Lead = findLeadReport(snapshotReports, *slot.LeadUserID)
+			if prepared.Lead == nil {
+				prepared.Slot.LeadUserID = nil
 			}
 		}
 	}
@@ -100,7 +91,26 @@ func (u *PrepareUseCase) Prepare(ctx context.Context, channelID int64, scheduled
 			return Prepared{}, err
 		}
 	}
-	return Prepared{Slot: slot, Lead: lead, SummaryParts: parts}, nil
+	prepared.SummaryParts = parts
+	return prepared, nil
+}
+
+func prepareWithoutReports(slot pubmodels.Slot, settings channelmodels.Schedule) Prepared {
+	slot.LeadUserID = nil
+	prepared := Prepared{Slot: slot}
+	if settings.LeadEnabled && settings.FixedLeadUsername != "" {
+		prepared.Lead = &reportmodels.Report{Author: "@" + settings.FixedLeadUsername}
+	}
+	return prepared
+}
+
+func findLeadReport(reports []reportmodels.Report, authorID int64) *reportmodels.Report {
+	for i := range reports {
+		if reports[i].AuthorID == authorID {
+			return &reports[i]
+		}
+	}
+	return nil
 }
 
 func previousLead(source *pubmodels.Slot) int64 {

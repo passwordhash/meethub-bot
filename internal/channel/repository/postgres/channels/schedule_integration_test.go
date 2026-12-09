@@ -40,7 +40,7 @@ func TestScheduleGridPostgres(t *testing.T) {
 	if _, err := db.Exec(ctx, `INSERT INTO channels (channel_id, linked_chat_id) VALUES (-10, -1010)`); err != nil {
 		t.Fatal(err)
 	}
-	applyMigrations(t, ctx, db, 10, 14)
+	applyMigrations(t, ctx, db, 10, 18)
 	repository := New(postgres.NewGetter(db))
 
 	ten := 10 * time.Hour
@@ -82,7 +82,7 @@ func TestScheduleGridPostgres(t *testing.T) {
 func TestScheduleEditsPostgres(t *testing.T) {
 	ctx := context.Background()
 	db := isolatedDatabase(t)
-	applyMigrations(t, ctx, db, 1, 14)
+	applyMigrations(t, ctx, db, 1, 18)
 	if _, err := db.Exec(ctx, `INSERT INTO channels (channel_id, linked_chat_id, schedule_reset_pending) VALUES (-1, -11, TRUE), (-2, -12, FALSE)`); err != nil {
 		t.Fatal(err)
 	}
@@ -135,13 +135,20 @@ func TestScheduleEditsPostgres(t *testing.T) {
 	if err := repository.SetPostOffset(ctx, channelID, 1439); err != nil {
 		t.Fatal(err)
 	}
-	if err := repository.SetLeadEnabled(ctx, channelID, false); err != nil {
+	fixedLeadUsername := "team_lead"
+	if err := repository.SetLeadSettings(ctx, channelID, true, fixedLeadUsername); err != nil {
+		t.Fatal(err)
+	}
+	if schedule = load(); !schedule.LeadEnabled || schedule.FixedLeadUsername != fixedLeadUsername {
+		t.Fatalf("fixed lead schedule = %+v", schedule)
+	}
+	if err := repository.SetLeadSettings(ctx, channelID, false, ""); err != nil {
 		t.Fatal(err)
 	}
 	if err := repository.ClearScheduleReset(ctx, channelID); err != nil {
 		t.Fatal(err)
 	}
-	if schedule = load(); schedule.PostOffsetMinutes != 1439 || schedule.LeadEnabled || schedule.ResetPending {
+	if schedule = load(); schedule.PostOffsetMinutes != 1439 || schedule.LeadEnabled || schedule.FixedLeadUsername != "" || schedule.ResetPending {
 		t.Fatalf("schedule = %+v", schedule)
 	}
 	if schedule.CheckedAt == nil || !schedule.CheckedAt.Equal(tickAt) {
@@ -185,7 +192,7 @@ func TestScheduleEditsPostgres(t *testing.T) {
 	for name, err := range map[string]error{
 		"daily time": repository.SetDailyTime(ctx, missing, time.Monday, time.Hour),
 		"offset":     repository.SetPostOffset(ctx, missing, 30),
-		"lead":       repository.SetLeadEnabled(ctx, missing, true),
+		"lead":       repository.SetLeadSettings(ctx, missing, true, ""),
 		"reset":      repository.ClearScheduleReset(ctx, missing),
 		"view":       repository.SetBoardView(ctx, missing, models.BoardViewBalls),
 	} {
@@ -198,7 +205,7 @@ func TestScheduleEditsPostgres(t *testing.T) {
 func TestIgnoredUsersPostgres(t *testing.T) {
 	ctx := context.Background()
 	db := isolatedDatabase(t)
-	applyMigrations(t, ctx, db, 1, 14)
+	applyMigrations(t, ctx, db, 1, 18)
 	if _, err := db.Exec(ctx, `INSERT INTO channels (channel_id, linked_chat_id) VALUES (-1, -11), (-2, -12)`); err != nil {
 		t.Fatal(err)
 	}
@@ -242,7 +249,7 @@ func TestIgnoredUsersPostgres(t *testing.T) {
 func TestParticipantsPostgres(t *testing.T) {
 	ctx := context.Background()
 	db := isolatedDatabase(t)
-	applyMigrations(t, ctx, db, 1, 13)
+	applyMigrations(t, ctx, db, 1, 18)
 	if _, err := db.Exec(ctx, `INSERT INTO channels (channel_id, linked_chat_id) VALUES (-1, -11), (-2, -12)`); err != nil {
 		t.Fatal(err)
 	}

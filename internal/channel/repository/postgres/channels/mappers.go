@@ -16,14 +16,17 @@ func scheduleEntitiesToModels(entities []scheduleEntity, dailyTimes []dailyTimeE
 	for _, entity := range entities {
 		indexes[entity.ChannelID] = len(schedules)
 		schedules = append(schedules, models.Schedule{
-			ChannelID:         entity.ChannelID,
-			DailyTimes:        make(map[time.Weekday]time.Duration),
-			PostOffsetMinutes: entity.PostOffsetMinutes,
-			LeadEnabled:       entity.LeadEnabled,
-			ResetPending:      entity.ResetPending,
-			CheckedAt:         entity.CheckedAt,
-			BoardView:         models.BoardView(entity.BoardView),
-			BoardPinLast:      entity.BoardPinLast,
+			ChannelID:              entity.ChannelID,
+			DailyTimes:             make(map[time.Weekday]time.Duration),
+			PostOffsetMinutes:      entity.PostOffsetMinutes,
+			LeadEnabled:            entity.LeadEnabled,
+			FixedLeadUsername:      entity.FixedLeadUsername,
+			ResetPending:           entity.ResetPending,
+			CheckedAt:              entity.CheckedAt,
+			BoardView:              models.BoardView(entity.BoardView),
+			BoardPinLast:           entity.BoardPinLast,
+			BoardTextView:          entity.BoardTextView,
+			BoardNotificationTitle: entity.BoardNotificationTitle,
 		})
 	}
 	for _, entity := range dailyTimes {

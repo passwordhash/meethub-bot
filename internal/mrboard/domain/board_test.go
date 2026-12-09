@@ -264,6 +264,19 @@ func TestRenderBoard(t *testing.T) {
 	}
 }
 
+func TestRenderTextBoardByReviewer(t *testing.T) {
+	mr := models.MergeRequest{
+		Reference: "project!1", WebURL: "https://gitlab.example/project/-/merge_requests/1",
+		Title: "Проверка", Author: "author", Reviewers: reviewers("reviewer", "unreviewed"),
+	}
+	items := []Item{{MergeRequest: mr, Section: models.SectionAwaitingReview, Since: now.Add(-time.Hour)}}
+	got := RenderBoardBody(items, map[string]string{"reviewer": "@reviewer"}, channelmodels.BoardViewReviewer, true, now)
+	want := "**👀 Ждёт ревью**\n\n**@reviewer смотрит**\n\n- [project!1](https://gitlab.example/project/-/merge_requests/1) · Проверка · author → @reviewer · 1ч"
+	if got != want {
+		t.Fatalf("text board = %q; want %q", got, want)
+	}
+}
+
 func TestRenderEmptyBoard(t *testing.T) {
 	if got := RenderBody(nil, nil, channelmodels.BoardViewBalls, now); got != "Открытых MR команды нет." {
 		t.Fatalf("empty body = %q", got)

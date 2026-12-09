@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	channelmodels "github.com/passwordhash/cascade-hub-bot/internal/channel/models"
 	pubmodels "github.com/passwordhash/cascade-hub-bot/internal/publication/models"
 	reportmodels "github.com/passwordhash/cascade-hub-bot/internal/report/models"
 	"go.uber.org/mock/gomock"
@@ -42,11 +43,11 @@ func TestPrepareLatestPublishedSnapshotAndReplay(t *testing.T) {
 	})
 	summaries.EXPECT().CreateSummaryParts(gomock.Any(), edition, gomock.Any()).Times(2)
 	uc := NewPrepareUseCase(slots, reports, summaries)
-	first, err := uc.Prepare(context.Background(), 7, at, true)
+	first, err := uc.Prepare(context.Background(), 7, at, channelmodels.Schedule{LeadEnabled: true})
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := uc.Prepare(context.Background(), 7, at, true)
+	second, err := uc.Prepare(context.Background(), 7, at, channelmodels.Schedule{LeadEnabled: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +65,7 @@ func TestPrepareFirstPublicationNoLeadSummary(t *testing.T) {
 	slot := pubmodels.Slot{ID: uuid.New(), State: pubmodels.StatePlanned}
 	slots.EXPECT().Create(gomock.Any(), int64(1), gomock.Any()).Return(slot, nil)
 	slots.EXPECT().GetSlots(gomock.Any(), gomock.Any()).Return(nil, nil)
-	got, err := NewPrepareUseCase(slots, reports, summaries).Prepare(context.Background(), 1, time.Now(), true)
+	got, err := NewPrepareUseCase(slots, reports, summaries).Prepare(context.Background(), 1, time.Now(), channelmodels.Schedule{LeadEnabled: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +79,7 @@ func TestPrepareRefusesUnknownSlot(t *testing.T) {
 	slots := NewMockslotRepository(ctrl)
 	slot := pubmodels.Slot{ID: uuid.New(), State: pubmodels.StateUnknown}
 	slots.EXPECT().Create(gomock.Any(), int64(1), gomock.Any()).Return(slot, nil)
-	_, err := NewPrepareUseCase(slots, NewMockreportRepository(ctrl), NewMocksummaryPreparationRepository(ctrl)).Prepare(context.Background(), 1, time.Now(), true)
+	_, err := NewPrepareUseCase(slots, NewMockreportRepository(ctrl), NewMocksummaryPreparationRepository(ctrl)).Prepare(context.Background(), 1, time.Now(), channelmodels.Schedule{LeadEnabled: true})
 	if err == nil {
 		t.Fatal("unknown slot accepted")
 	}
@@ -87,4 +88,30 @@ func TestPrepareRefusesUnknownSlot(t *testing.T) {
 func storedSlot(slot pubmodels.Slot, leadID int64) pubmodels.Slot {
 	slot.LeadUserID = &leadID
 	return slot
+}
+
+func TestPrepareFixedLeadWithoutPreviousPublication(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	slots := NewMockslotRepository(ctrl)
+	reports := NewMockreportRepository(ctrl)
+	summaries := NewMocksummaryPreparationRepository(ctrl)
+	uc := NewPrepareUseCase(slots, reports, summaries)
+	at := time.Now()
+	channelID, previousDraw := int64(7), int64(42)
+	slot := pubmodels.Slot{State: pubmodels.StatePlanned, LeadUserID: &previousDraw}
+
+	slots.EXPECT().Create(gomock.Any(), channelID, at).Return(slot, nil)
+	slots.EXPECT().GetSlots(gomock.Any(), pubmodels.GetSlotsFilters{
+		ChannelID: &channelID, State: []pubmodels.State{pubmodels.StatePublished},
+	}).Return(nil, nil)
+
+	got, err := uc.Prepare(context.Background(), channelID, at, channelmodels.Schedule{
+		LeadEnabled: true, FixedLeadUsername: "team_lead",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Lead == nil || got.Lead.Author != "@team_lead" || got.Lead.AuthorID != 0 || got.Slot.LeadUserID != nil {
+		t.Fatalf("preparation did not use configured lead: %+v", got)
+	}
 }

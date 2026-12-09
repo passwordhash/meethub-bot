@@ -50,19 +50,39 @@ func (c *Client) PinnedMessageID(ctx context.Context, groupID int64) (int64, err
 
 // CanPin checks that the bot may send and pin messages in the group.
 func (c *Client) CanPin(ctx context.Context, groupID int64) (bool, error) {
+	bot, group, err := c.boardChatMember(ctx, groupID)
+	return err == nil && pinPermission(bot, group), err
+}
+
+func (c *Client) CanUseBoardChat(ctx context.Context, chatID int64) (bool, error) {
+	bot, target, err := c.boardChatMember(ctx, chatID)
+	if err != nil {
+		return false, err
+	}
+	switch target.Type {
+	case "group", "supergroup":
+		return pinPermission(bot, target), nil
+	case "channel":
+		return bot.Status == "creator" || (bot.Status == "administrator" && bot.CanPost && bot.CanEdit), nil
+	default:
+		return false, nil
+	}
+}
+
+func (c *Client) boardChatMember(ctx context.Context, chatID int64) (member, chat, error) {
 	var me identity
 	if err := c.call(ctx, "getMe", map[string]any{}, &me); err != nil {
-		return false, err
+		return member{}, chat{}, err
 	}
-	var group chat
-	if err := c.call(ctx, "getChat", map[string]any{"chat_id": groupID}, &group); err != nil {
-		return false, err
+	var target chat
+	if err := c.call(ctx, "getChat", map[string]any{"chat_id": chatID}, &target); err != nil {
+		return member{}, chat{}, err
 	}
 	var bot member
-	if err := c.call(ctx, "getChatMember", map[string]any{"chat_id": groupID, "user_id": me.ID}, &bot); err != nil {
-		return false, err
+	if err := c.call(ctx, "getChatMember", map[string]any{"chat_id": chatID, "user_id": me.ID}, &bot); err != nil {
+		return member{}, chat{}, err
 	}
-	return pinPermission(bot, group), nil
+	return bot, target, nil
 }
 
 func pinPermission(bot member, group chat) bool {

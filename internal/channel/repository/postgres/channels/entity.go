@@ -10,13 +10,16 @@ type channelEntity struct {
 }
 
 type scheduleEntity struct {
-	ChannelID         int64      `db:"channel_id"`
-	PostOffsetMinutes int        `db:"post_offset_minutes"`
-	LeadEnabled       bool       `db:"daily_lead_enabled"`
-	ResetPending      bool       `db:"schedule_reset_pending"`
-	CheckedAt         *time.Time `db:"schedule_checked_at"`
-	BoardView         int16      `db:"board_view"`
-	BoardPinLast      bool       `db:"board_pin_last"`
+	ChannelID              int64      `db:"channel_id"`
+	PostOffsetMinutes      int        `db:"post_offset_minutes"`
+	LeadEnabled            bool       `db:"daily_lead_enabled"`
+	FixedLeadUsername      string     `db:"daily_fixed_lead_username"`
+	ResetPending           bool       `db:"schedule_reset_pending"`
+	CheckedAt              *time.Time `db:"schedule_checked_at"`
+	BoardView              int16      `db:"board_view"`
+	BoardPinLast           bool       `db:"board_pin_last"`
+	BoardTextView          bool       `db:"board_text_view"`
+	BoardNotificationTitle bool       `db:"board_notification_title"`
 }
 
 type dailyTimeEntity struct {

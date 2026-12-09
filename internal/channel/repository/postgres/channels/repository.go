@@ -72,9 +72,19 @@ func (r *Repository) SetPostOffset(ctx context.Context, channelID int64, minutes
 	return r.execForChannel(ctx, "set channel post offset", query, args)
 }
 
-func (r *Repository) SetLeadEnabled(ctx context.Context, channelID int64, enabled bool) error {
-	query, args := setLeadEnabledQuery(channelID, enabled)
+func (r *Repository) SetLeadSettings(ctx context.Context, channelID int64, enabled bool, fixedUsername string) error {
+	query, args := setLeadSettingsQuery(channelID, enabled, fixedUsername)
 	return r.execForChannel(ctx, "set daily lead setting", query, args)
+}
+
+func (r *Repository) SetBoardTextView(ctx context.Context, channelID int64, enabled bool) error {
+	query, args := setBoardTextViewQuery(channelID, enabled)
+	return r.execForChannel(ctx, "set MR board text view", query, args)
+}
+
+func (r *Repository) SetBoardNotificationTitle(ctx context.Context, channelID int64, enabled bool) error {
+	query, args := setBoardNotificationTitleQuery(channelID, enabled)
+	return r.execForChannel(ctx, "set MR notification format", query, args)
 }
 
 func (r *Repository) SetBoardView(ctx context.Context, channelID int64, view models.BoardView) error {

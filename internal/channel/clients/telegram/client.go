@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
@@ -77,6 +78,7 @@ func (c *chat) UnmarshalJSON(data []byte) error {
 type member struct {
 	Status   string `json:"status"`
 	CanPost  bool
+	CanEdit  bool
 	CanSend  *bool
 	CanPin   *bool
 	IsMember bool
@@ -91,6 +93,9 @@ func (m *member) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	if err := unmarshalOptional(fields["can_post_messages"], &m.CanPost); err != nil {
+		return err
+	}
+	if err := unmarshalOptional(fields["can_edit_messages"], &m.CanEdit); err != nil {
 		return err
 	}
 	if err := unmarshalOptional(fields["can_send_messages"], &m.CanSend); err != nil {
@@ -342,7 +347,11 @@ func (c *Client) call(ctx context.Context, method string, input, output any) err
 				(method == "pinChatMessage" && strings.Contains(result.Description, "message to pin not found"))) {
 			return errors.Join(ErrAPI, ErrTelegramRejected, models.ErrBoardMessageMissing)
 		}
-		return errors.Join(ErrAPI, ErrTelegramRejected)
+		description := result.Description
+		if c.token != "" {
+			description = strings.ReplaceAll(description, c.token, "[redacted]")
+		}
+		return errors.Join(ErrAPI, ErrTelegramRejected, fmt.Errorf("%s: HTTP %d: %s", method, response.StatusCode, description))
 	}
 	if response.StatusCode != http.StatusOK || !result.OK {
 		return errors.Join(ErrAPI, ErrTelegramUncertain)

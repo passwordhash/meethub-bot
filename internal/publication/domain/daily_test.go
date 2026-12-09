@@ -24,6 +24,7 @@ func TestRenderDaily(t *testing.T) {
 		{name: "actual daily date weekday and time", date: time.Date(2026, 10, 14, 12, 30, 0, 0, channelmodels.Moscow), wantDate: "ср, 14.10.2026", wantTime: "12:30"},
 		{name: "Sunday short name", date: time.Date(2026, 10, 18, 9, 5, 0, 0, channelmodels.Moscow), wantDate: "вс, 18.10.2026", wantTime: "09:05"},
 		{name: "safe known user mention", date: time.Now(), lead: &models.Report{AuthorID: 42, Author: "<A&B>"}, mention: true, wantLead: `👤 Ведущий: <a href="tg://user?id=42">&lt;A&amp;B&gt;</a>`},
+		{name: "fixed Telegram username", date: time.Now(), lead: &models.Report{Author: "@team_lead"}, mention: true, wantLead: "👤 Ведущий: @team_lead"},
 		{name: "no mention when disallowed", date: time.Now(), lead: &models.Report{AuthorID: 42, Author: "A"}, wantLead: "👤 Ведущий: A"},
 		{name: "report text is not part of channel post", date: time.Now(), lead: &models.Report{AuthorID: 7, Author: "Lead", Text: strings.Repeat("must-not-appear", 1000)}, wantLead: "👤 Ведущий: Lead"},
 	}

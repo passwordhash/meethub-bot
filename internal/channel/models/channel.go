@@ -28,14 +28,17 @@ type GetChannelsFilters struct {
 }
 
 type Schedule struct {
-	ChannelID         int64
-	DailyTimes        map[time.Weekday]time.Duration
-	PostOffsetMinutes int
-	LeadEnabled       bool
-	ResetPending      bool
-	CheckedAt         *time.Time
-	BoardView         BoardView
-	BoardPinLast      bool
+	ChannelID              int64
+	DailyTimes             map[time.Weekday]time.Duration
+	PostOffsetMinutes      int
+	LeadEnabled            bool
+	FixedLeadUsername      string
+	ResetPending           bool
+	CheckedAt              *time.Time
+	BoardView              BoardView
+	BoardPinLast           bool
+	BoardTextView          bool
+	BoardNotificationTitle bool
 }
 
 // BoardView picks how the MR board groups its rows.

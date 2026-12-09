@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -44,6 +45,9 @@ func (u *SummaryDispatcherUseCase) Tick(ctx context.Context) error {
 		}
 		id := slot.ID
 		parts, err := u.parts.GetSummaryParts(ctx, pubmodels.GetSummaryPartsFilters{EditionSlotID: &id})
+		if errors.Is(err, pubmodels.ErrSummaryExpired) {
+			continue
+		}
 		if err != nil {
 			return fmt.Errorf("get summary parts for slot %s: %w", id, err)
 		}
@@ -55,7 +59,7 @@ func (u *SummaryDispatcherUseCase) Tick(ctx context.Context) error {
 			}
 		}
 		if pending {
-			if err := u.delivery.DeliverSummary(ctx, id); err != nil {
+			if err := u.delivery.DeliverSummary(ctx, id); err != nil && !errors.Is(err, pubmodels.ErrSummaryExpired) {
 				return fmt.Errorf("deliver summary for slot %s: %w", id, err)
 			}
 		}

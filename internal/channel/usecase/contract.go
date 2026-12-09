@@ -16,8 +16,10 @@ type ChannelRepository interface {
 	SetDailyTime(context.Context, int64, time.Weekday, time.Duration) error
 	DeleteDailyTime(context.Context, int64, time.Weekday) error
 	SetPostOffset(context.Context, int64, int) error
-	SetLeadEnabled(context.Context, int64, bool) error
+	SetLeadSettings(context.Context, int64, bool, string) error
 	SetBoardView(context.Context, int64, models.BoardView) error
+	SetBoardTextView(context.Context, int64, bool) error
+	SetBoardNotificationTitle(context.Context, int64, bool) error
 	SetBoardPinLast(context.Context, int64, bool) error
 	ClearScheduleReset(context.Context, int64) error
 	GetIgnoredUsers(context.Context, models.GetIgnoredUsersFilters) ([]models.IgnoredUser, error)
@@ -41,4 +43,13 @@ type TelegramClient interface {
 	Send(context.Context, int64, string) error
 	SendKeyboard(context.Context, int64, string, [][]models.InlineButton) error
 	AnswerCallback(context.Context, string, string) error
+}
+
+type boardSettings interface {
+	BoardChat(context.Context, int64) (int64, error)
+	SetBoardChat(context.Context, int64, int64) error
+}
+
+type boardChatVerifier interface {
+	CanUseBoardChat(context.Context, int64) (bool, error)
 }

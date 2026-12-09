@@ -37,3 +37,19 @@ type boardClient interface {
 type boardNotifier interface {
 	NotifyBoardProblem(context.Context, int64) error
 }
+
+type boardV2Repository interface {
+	GetTargets(context.Context) ([]models.BoardTarget, error)
+	SaveObservation(context.Context, models.BoardTarget, models.BoardSnapshot, []string) (bool, error)
+	SaveMessage(context.Context, models.BoardTarget) error
+	GetNotifications(context.Context, int64) ([]models.BoardNotification, error)
+	DeleteNotification(context.Context, int64) error
+}
+
+type boardV2Client interface {
+	SendBoard(context.Context, int64, string) (int64, error)
+	EditBoard(context.Context, int64, int64, string) error
+	PinBoard(context.Context, int64, int64) error
+	PinnedMessageID(context.Context, int64) (int64, error)
+	SendBoardNotification(context.Context, int64, string) error
+}

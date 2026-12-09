@@ -41,12 +41,12 @@ func TestChannelScreen(t *testing.T) {
 			schedule: models.Schedule{ChannelID: testChannelID, PostOffsetMinutes: 60, LeadEnabled: true, DailyTimes: map[time.Weekday]time.Duration{
 				time.Monday: 10 * time.Hour, time.Wednesday: 12*time.Hour + 30*time.Minute, time.Friday: 10 * time.Hour,
 			}},
-			want: []string{"Пн · 10:00", "Вт · —", "Ср · 12:30", "Чт · —", "Пт · 10:00", "Сб · —", "Вс · —", "⏱ Пост за 60 мин", "👤 Ведущий: вкл.", "🚫 Игнор-лист", "⬅️ Каналы"},
+			want: []string{"Пн · 10:00", "Вт · —", "Ср · 12:30", "Чт · —", "Пт · 10:00", "Сб · —", "Вс · —", "⏱ Пост за 60 мин", "👤 Ведущий", "🚫 Игнор-лист", "⬅️ Каналы"},
 		},
 		{
 			name:     "empty grid lead off",
 			schedule: models.Schedule{ChannelID: testChannelID, PostOffsetMinutes: 0},
-			want:     []string{"Пн · —", "Вт · —", "Ср · —", "Чт · —", "Пт · —", "Сб · —", "Вс · —", "⏱ Пост за 0 мин", "👤 Ведущий: выкл.", "🚫 Игнор-лист", "⬅️ Каналы"},
+			want:     []string{"Пн · —", "Вт · —", "Ср · —", "Чт · —", "Пт · —", "Сб · —", "Вс · —", "⏱ Пост за 0 мин", "👤 Ведущий", "🚫 Игнор-лист", "⬅️ Каналы"},
 		},
 	}
 	for _, tt := range tests {
@@ -221,29 +221,34 @@ func TestOffsetMenu(t *testing.T) {
 	}
 }
 
-func TestLeadToggle(t *testing.T) {
-	tests := []struct {
-		name string
-		data string
-		want bool
-	}{
-		{name: "turn on", data: "ui:host:-1001234567890:on", want: true},
-		{name: "turn off", data: "ui:host:-1001234567890:off", want: false},
+func TestLeadMenu(t *testing.T) {
+	f := newMenuFixture(t)
+	f.expectSchedule(models.Schedule{ChannelID: testChannelID, LeadEnabled: true})
+	f.callback("ui:host:-1001234567890")
+	f.callback(f.lastKeyboard()[0][0].CallbackData)
+
+	f.telegram.EXPECT().Send(gomock.Any(), int64(1), gomock.Any()).Return(nil)
+	f.send("0")
+
+	f.repository.EXPECT().SetLeadSettings(gomock.Any(), testChannelID, true, "team_lead").Return(nil)
+	f.expectSchedule(models.Schedule{ChannelID: testChannelID, LeadEnabled: true, FixedLeadUsername: "team_lead"})
+	f.send("@team_lead")
+	if !strings.Contains(f.lastText, "@team_lead") {
+		t.Fatalf("fixed lead status = %q", f.lastText)
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			f := newMenuFixture(t)
-			f.repository.EXPECT().SetLeadEnabled(gomock.Any(), testChannelID, tt.want).Return(nil)
-			f.expectSchedule(models.Schedule{ChannelID: testChannelID, LeadEnabled: tt.want})
-			f.callback(tt.data)
-			wantText := "👤 Ведущий: выкл."
-			if tt.want {
-				wantText = "👤 Ведущий: вкл."
-			}
-			if got := f.lastKeyboard()[8][0]; got.Text != wantText {
-				t.Fatalf("lead button = %+v", got)
-			}
-		})
+
+	f.repository.EXPECT().SetLeadSettings(gomock.Any(), testChannelID, true, "").Return(nil)
+	f.expectSchedule(models.Schedule{ChannelID: testChannelID, LeadEnabled: true})
+	f.callback(f.lastKeyboard()[1][0].CallbackData)
+	if !strings.Contains(f.lastText, "Случайный из авторов отчётов") {
+		t.Fatalf("random lead status = %q", f.lastText)
+	}
+
+	f.repository.EXPECT().SetLeadSettings(gomock.Any(), testChannelID, false, "").Return(nil)
+	f.expectSchedule(models.Schedule{ChannelID: testChannelID})
+	f.callback(f.lastKeyboard()[2][0].CallbackData)
+	if !strings.Contains(f.lastText, "Выключен") {
+		t.Fatalf("disabled lead status = %q", f.lastText)
 	}
 }
 
@@ -344,9 +349,9 @@ func TestDisconnectedChannelButtons(t *testing.T) {
 	f.telegram.EXPECT().Send(gomock.Any(), int64(1), "Канал больше не подключён.").Return(nil)
 	f.callback("ui:ch:-1001234567890")
 
-	f.repository.EXPECT().SetLeadEnabled(gomock.Any(), testChannelID, true).Return(models.ErrInvalidChannelID)
+	f.repository.EXPECT().SetLeadSettings(gomock.Any(), testChannelID, true, "").Return(models.ErrInvalidChannelID)
 	f.telegram.EXPECT().Send(gomock.Any(), int64(1), "Канал больше не подключён.").Return(nil)
-	f.callback("ui:host:-1001234567890:on")
+	f.callback("ui:hostmode:-1001234567890:random")
 
 	f.repository.EXPECT().SetPostOffset(gomock.Any(), testChannelID, 15).Return(errors.New("database is down"))
 	f.telegram.EXPECT().Send(gomock.Any(), int64(1), "Не удалось сохранить упреждение.").Return(nil)
