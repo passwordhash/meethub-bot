@@ -38,6 +38,7 @@ type updateProcessor interface {
 }
 
 type TelegramClient interface {
+	ChatTitle(context.Context, int64) (string, error)
 	VerifyChannel(context.Context, int64, int64) (models.Permissions, error)
 	Updates(context.Context, int64) ([]models.Update, error)
 	Send(context.Context, int64, string) error

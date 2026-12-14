@@ -18,8 +18,24 @@ func TestStartListsChannels(t *testing.T) {
 	f := newMenuFixture(t)
 	f.repository.EXPECT().GetSchedules(gomock.Any(), models.GetSchedulesFilters{}).Return([]models.Schedule{{ChannelID: testChannelID}, {ChannelID: -5}}, nil)
 	f.send("/start")
-	if got := f.lastKeyboard(); len(got) != 2 || got[0][0].Text != "-1001234567890" || got[0][0].CallbackData != "ui:ch:-1001234567890" || got[1][0].CallbackData != "ui:ch:-5" {
+	if got := f.lastKeyboard(); len(got) != 2 || got[0][0].Text != "Команда" || got[1][0].Text != "-5" || got[0][0].CallbackData != "ui:ch:-1001234567890" || got[1][0].CallbackData != "ui:ch:-5" {
 		t.Fatalf("channel list = %+v", got)
+	}
+}
+
+func TestChannelTitleRefresh(t *testing.T) {
+	f := newMenuFixture(t)
+	id := int64(-100456)
+	for _, title := range []string{"Команда A", "Команда B"} {
+		f.repository.EXPECT().GetSchedules(gomock.Any(), models.GetSchedulesFilters{}).Return([]models.Schedule{{ChannelID: id}}, nil)
+		f.telegram.EXPECT().ChatTitle(gomock.Any(), id).Return(title, nil)
+		f.send("/start")
+		button := f.lastKeyboard()[0][0]
+		f.expectSchedule(models.Schedule{ChannelID: id})
+		f.callback(button.CallbackData)
+		if button.Text != title || !strings.Contains(f.lastText, title) || len(f.lastKeyboard()) != 2 {
+			t.Fatalf("channel title = %q, screen = %q", button.Text, f.lastText)
+		}
 	}
 }
 
@@ -30,7 +46,7 @@ func TestStartWithoutChannels(t *testing.T) {
 	f.send("/start")
 }
 
-func TestChannelScreen(t *testing.T) {
+func TestDailyScreen(t *testing.T) {
 	tests := []struct {
 		name     string
 		schedule models.Schedule
@@ -41,31 +57,32 @@ func TestChannelScreen(t *testing.T) {
 			schedule: models.Schedule{ChannelID: testChannelID, PostOffsetMinutes: 60, LeadEnabled: true, DailyTimes: map[time.Weekday]time.Duration{
 				time.Monday: 10 * time.Hour, time.Wednesday: 12*time.Hour + 30*time.Minute, time.Friday: 10 * time.Hour,
 			}},
-			want: []string{"Пн · 10:00", "Вт · —", "Ср · 12:30", "Чт · —", "Пт · 10:00", "Сб · —", "Вс · —", "⏱ Пост за 60 мин", "👤 Ведущий", "🚫 Игнор-лист", "⬅️ Каналы"},
+			want: []string{"Пн 10:00 / Вт — / Ср 12:30", "Чт — / Пт 10:00", "Сб — / Вс —", "Пост за 60 мин до дейлика", "Ведущий / Игнор-лист", "← Настройки канала"},
 		},
 		{
 			name:     "empty grid lead off",
 			schedule: models.Schedule{ChannelID: testChannelID, PostOffsetMinutes: 0},
-			want:     []string{"Пн · —", "Вт · —", "Ср · —", "Чт · —", "Пт · —", "Сб · —", "Вс · —", "⏱ Пост за 0 мин", "👤 Ведущий", "🚫 Игнор-лист", "⬅️ Каналы"},
+			want:     []string{"Пн — / Вт — / Ср —", "Чт — / Пт —", "Сб — / Вс —", "Пост в начале дейлика", "Ведущий / Игнор-лист", "← Настройки канала"},
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			f := newMenuFixture(t)
 			f.expectSchedule(tt.schedule)
-			f.callback("ui:ch:-1001234567890")
-			if f.lastText != "Канал -1001234567890 (UTC+3):" {
+			f.callback("ui:daily:-1001234567890")
+			if f.lastText != "📅 Дейлики (UTC+3)\nКоманда\n\nВыберите день, чтобы изменить время." {
 				t.Fatalf("text = %q", f.lastText)
 			}
 			var got []string
 			for _, row := range f.lastKeyboard() {
-				if len(row) != 1 {
-					t.Fatalf("row = %+v", row)
+				var labels []string
+				for _, button := range row {
+					labels = append(labels, button.Text)
+					if len(button.CallbackData) > 64 {
+						t.Errorf("callback data %q exceeds Telegram limit", button.CallbackData)
+					}
 				}
-				got = append(got, row[0].Text)
-				if len(row[0].CallbackData) > 64 {
-					t.Errorf("callback data %q exceeds Telegram limit", row[0].CallbackData)
-				}
+				got = append(got, strings.Join(labels, " / "))
 			}
 			if strings.Join(got, "|") != strings.Join(tt.want, "|") {
 				t.Fatalf("buttons = %v; want %v", got, tt.want)
@@ -104,14 +121,14 @@ func TestSetDailyTimeFromButtonAndMessage(t *testing.T) {
 			f.slots.EXPECT().GetSlots(gomock.Any(), pubmodels.GetSlotsFilters{ChannelID: ptr(testChannelID), State: pubmodels.ClaimedStates, ScheduledFrom: &date, ScheduledTo: &dayEnd}).Return(slots, nil)
 			f.expectSchedule(models.Schedule{ChannelID: testChannelID, PostOffsetMinutes: 60, DailyTimes: map[time.Weekday]time.Duration{time.Monday: 11*time.Hour + 7*time.Minute}})
 			f.send("11:07")
-			wantText := "Канал -1001234567890 (UTC+3):"
+			wantText := "📅 Дейлики (UTC+3)\nКоманда\n\nВыберите день, чтобы изменить время."
 			if tt.wantNotice != "" {
 				wantText = tt.wantNotice + "\n\n" + wantText
 			}
 			if f.lastText != wantText {
 				t.Fatalf("text = %q; want %q", f.lastText, wantText)
 			}
-			if f.lastKeyboard()[0][0].Text != "Пн · 11:07" {
+			if f.lastKeyboard()[0][0].Text != "Пн 11:07" {
 				t.Fatalf("screen was not refreshed: %+v", f.lastKeyboard())
 			}
 			if _, waiting := f.uc.pending[1]; waiting {
@@ -192,7 +209,7 @@ func TestRemoveDay(t *testing.T) {
 	f.repository.EXPECT().DeleteDailyTime(gomock.Any(), testChannelID, time.Tuesday).Return(nil)
 	f.expectSchedule(models.Schedule{ChannelID: testChannelID})
 	f.callback(row[0].CallbackData)
-	if f.lastKeyboard()[1][0].Text != "Вт · —" {
+	if f.lastKeyboard()[0][1].Text != "Вт —" {
 		t.Fatalf("screen = %+v", f.lastKeyboard())
 	}
 	if _, waiting := f.uc.pending[1]; waiting {
@@ -216,7 +233,7 @@ func TestOffsetMenu(t *testing.T) {
 	f.repository.EXPECT().SetPostOffset(gomock.Any(), testChannelID, 120).Return(nil)
 	f.expectSchedule(models.Schedule{ChannelID: testChannelID, PostOffsetMinutes: 120})
 	f.callback("ui:offp:-1001234567890:120")
-	if f.lastKeyboard()[7][0].Text != "⏱ Пост за 120 мин" {
+	if f.lastKeyboard()[3][0].Text != "Пост за 120 мин до дейлика" {
 		t.Fatalf("screen = %+v", f.lastKeyboard())
 	}
 }
@@ -257,10 +274,10 @@ func TestIgnoredUsersMenu(t *testing.T) {
 	filters := models.GetIgnoredUsersFilters{ChannelID: ptr(testChannelID)}
 	f.repository.EXPECT().GetIgnoredUsers(gomock.Any(), filters).Return(nil, nil)
 	f.callback("ui:ign:-1001234567890")
-	if f.lastText != "Игнор-лист канала -1001234567890 пуст." {
+	if f.lastText != "Игнор-лист канала Команда пуст." {
 		t.Fatalf("text = %q", f.lastText)
 	}
-	if got := f.lastKeyboard(); len(got) != 2 || got[0][0].CallbackData != "ui:igna:-1001234567890" || got[1][0].CallbackData != "ui:ch:-1001234567890" {
+	if got := f.lastKeyboard(); len(got) != 2 || got[0][0].CallbackData != "ui:igna:-1001234567890" || got[1][0].CallbackData != "ui:daily:-1001234567890" {
 		t.Fatalf("empty list keyboard = %+v", got)
 	}
 
@@ -388,6 +405,12 @@ func TestChannelScreenWithMRBoard(t *testing.T) {
 	f.uc.EnableMRBoard()
 	f.expectSchedule(models.Schedule{ChannelID: testChannelID})
 	f.callback("ui:ch:-1001234567890")
+	menu := f.lastKeyboard()
+	if !strings.Contains(f.lastText, "Команда") || len(menu) != 3 || menu[0][0].CallbackData != "ui:daily:-1001234567890" || menu[1][0].CallbackData != "ui:board:-1001234567890" || menu[2][0].CallbackData != "ui:list" {
+		t.Fatalf("channel menu = %q %+v", f.lastText, menu)
+	}
+	f.expectSchedule(models.Schedule{ChannelID: testChannelID})
+	f.callback(menu[1][0].CallbackData)
 	got := f.lastKeyboard()
 	for _, row := range got {
 		if strings.HasPrefix(row[0].CallbackData, "ui:prt") {
@@ -480,10 +503,10 @@ func TestParticipantsMenu(t *testing.T) {
 	filters := models.GetParticipantsFilters{ChannelID: ptr(testChannelID)}
 	f.repository.EXPECT().GetParticipants(gomock.Any(), filters).Return(nil, nil)
 	f.callback("ui:prt:-1001234567890")
-	if f.lastText != "Участников канала -1001234567890 нет: доска MR для него не ведётся." {
+	if f.lastText != "Участников канала Команда нет: доска MR для него не ведётся." {
 		t.Fatalf("text = %q", f.lastText)
 	}
-	if got := f.lastKeyboard(); len(got) != 2 || got[0][0].CallbackData != "ui:prta:-1001234567890" || got[1][0].CallbackData != "ui:ch:-1001234567890" {
+	if got := f.lastKeyboard(); len(got) != 2 || got[0][0].CallbackData != "ui:prta:-1001234567890" || got[1][0].CallbackData != "ui:board:-1001234567890" {
 		t.Fatalf("empty list keyboard = %+v", got)
 	}
 
@@ -527,6 +550,8 @@ func newMenuFixture(t *testing.T) *menuFixture {
 	ctrl := gomock.NewController(t)
 	f := &menuFixture{t: t, repository: NewMockChannelRepository(ctrl), slots: NewMockslotRepository(ctrl), telegram: NewMockTelegramClient(ctrl)}
 	f.uc = NewChannelUseCase(1, f.repository, f.slots, f.telegram, nil)
+	f.telegram.EXPECT().ChatTitle(gomock.Any(), testChannelID).Return("Команда", nil).AnyTimes()
+	f.telegram.EXPECT().ChatTitle(gomock.Any(), int64(-5)).Return("", errors.New("unavailable")).AnyTimes()
 	f.telegram.EXPECT().AnswerCallback(gomock.Any(), gomock.Any(), "").Return(nil).AnyTimes()
 	f.telegram.EXPECT().SendKeyboard(gomock.Any(), int64(1), gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, _ int64, text string, keyboard [][]models.InlineButton) error {
 		f.lastText = text

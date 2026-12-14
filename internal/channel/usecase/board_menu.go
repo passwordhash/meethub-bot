@@ -25,9 +25,9 @@ func (u *ChannelUseCase) askBoardChat(ctx context.Context, chatID, channelID int
 	}
 	u.pending[chatID] = pendingInput{kind: pendingBoardChat, channelID: channelID}
 	status := "Доска MR выключена."
-	buttons := [][]models.InlineButton{{cancelButton(channelID)}}
+	buttons := [][]models.InlineButton{{{Text: "Отмена", CallbackData: callbackData(actionBoard, channelID)}}}
 	if target != 0 {
-		status = fmt.Sprintf("Чат доски MR: %d.", target)
+		status = fmt.Sprintf("Чат доски MR: %s.", u.channelName(ctx, target))
 		buttons = append([][]models.InlineButton{{{Text: "Выключить доску", CallbackData: callbackData(actionBoardChatClear, channelID)}}}, buttons...)
 	}
 	return u.telegram.SendKeyboard(ctx, chatID, status+"\nОтправьте числовой ID отдельной группы или канала. Боту нужны права на публикацию и закрепление.", buttons)
@@ -50,12 +50,12 @@ func (u *ChannelUseCase) saveBoardChat(ctx context.Context, chatID, channelID in
 		return u.failChannelAction(ctx, chatID, channelID, err, "Не удалось сохранить чат доски MR.")
 	}
 	delete(u.pending, chatID)
-	return u.sendChannelScreen(ctx, chatID, channelID, fmt.Sprintf("Чат доски MR сохранён: %d. Доска появится после опроса GitLab.", target))
+	return u.sendBoardScreen(ctx, chatID, channelID, fmt.Sprintf("Чат доски MR сохранён: %s. Доска появится после опроса GitLab.", u.channelName(ctx, target)))
 }
 
 func (u *ChannelUseCase) clearBoardChat(ctx context.Context, chatID, channelID int64) error {
 	if err := u.boardSettings.SetBoardChat(ctx, channelID, 0); err != nil {
 		return u.failChannelAction(ctx, chatID, channelID, err, "Не удалось выключить доску MR.")
 	}
-	return u.sendChannelScreen(ctx, chatID, channelID, "Доска MR выключена. Старое сообщение осталось в прежнем чате.")
+	return u.sendBoardScreen(ctx, chatID, channelID, "Доска MR выключена. Старое сообщение осталось в прежнем чате.")
 }

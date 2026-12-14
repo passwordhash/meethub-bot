@@ -10,6 +10,27 @@ import (
 	"github.com/passwordhash/cascade-hub-bot/internal/channel/models"
 )
 
+func TestChatTitle(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var request struct {
+			ChatID int64 `json:"chat_id"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&request); err != nil || request.ChatID != -1001234567890 || r.URL.Path != "/bottoken/getChat" {
+			t.Errorf("getChat request = %s %+v, error = %v", r.URL.Path, request, err)
+		}
+		if err := json.NewEncoder(w).Encode(map[string]any{"ok": true, "result": map[string]string{"title": " Команда разработки "}}); err != nil {
+			t.Error(err)
+		}
+	}))
+	defer server.Close()
+	client := New("token")
+	client.endpoint = server.URL
+	title, err := client.ChatTitle(context.Background(), -1001234567890)
+	if err != nil || title != "Команда разработки" {
+		t.Fatalf("title = %q, error = %v", title, err)
+	}
+}
+
 func TestInlineKeyboardAndCallbackAnswer(t *testing.T) {
 	calls := 0
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

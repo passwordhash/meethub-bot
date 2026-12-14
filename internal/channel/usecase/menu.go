@@ -34,6 +34,8 @@ type pendingInput struct {
 
 const (
 	actionList                   = "list"
+	actionDaily                  = "daily"
+	actionBoard                  = "board"
 	actionChannel                = "ch"
 	actionDay                    = "day"
 	actionRemoveDay              = "del"
@@ -59,6 +61,8 @@ const (
 )
 
 var callbackArgumentCounts = map[string]int{
+	actionDaily:                  0,
+	actionBoard:                  0,
 	actionChannel:                0,
 	actionDay:                    1,
 	actionRemoveDay:              1,
@@ -82,7 +86,11 @@ var callbackArgumentCounts = map[string]int{
 	actionBoardChatClear:         0,
 }
 
-var weekdaysFromMonday = []time.Weekday{time.Monday, time.Tuesday, time.Wednesday, time.Thursday, time.Friday, time.Saturday, time.Sunday}
+var weekdayRows = [][]time.Weekday{
+	{time.Monday, time.Tuesday, time.Wednesday},
+	{time.Thursday, time.Friday},
+	{time.Saturday, time.Sunday},
+}
 
 var postOffsetPresets = []int{15, 30, 60, 120}
 
@@ -96,6 +104,23 @@ func weekdayLabel(weekday time.Weekday) string {
 	return string(unicode.ToUpper(first)) + short[size:]
 }
 
+func (u *ChannelUseCase) channelName(ctx context.Context, id int64) string {
+	if name := u.titles[id]; name != "" {
+		return name
+	}
+	lookup, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	name, err := u.telegram.ChatTitle(lookup, id)
+	if err != nil {
+		slog.Warn("get chat title failed", "chat_id", id, "error", err)
+	}
+	if err != nil || name == "" {
+		return strconv.FormatInt(id, 10)
+	}
+	u.titles[id] = name
+	return name
+}
+
 func (u *ChannelUseCase) sendChannelList(ctx context.Context, chatID int64) error {
 	schedules, err := u.repository.GetSchedules(ctx, models.GetSchedulesFilters{})
 	if err != nil {
@@ -106,34 +131,75 @@ func (u *ChannelUseCase) sendChannelList(ctx context.Context, chatID int64) erro
 		return u.telegram.Send(ctx, chatID, "Сначала подключите канал командой /connect <ID канала>.")
 	}
 	keyboard := make([][]models.InlineButton, 0, len(schedules))
+	clear(u.titles)
+	lookup, cancel := context.WithTimeout(ctx, 4*time.Second)
+	defer cancel()
 	for _, schedule := range schedules {
-		keyboard = append(keyboard, []models.InlineButton{{Text: strconv.FormatInt(schedule.ChannelID, 10), CallbackData: callbackData(actionChannel, schedule.ChannelID)}})
+		keyboard = append(keyboard, []models.InlineButton{{Text: u.channelName(lookup, schedule.ChannelID), CallbackData: callbackData(actionChannel, schedule.ChannelID)}})
 	}
 	return u.telegram.SendKeyboard(ctx, chatID, "Выберите канал:", keyboard)
 }
 
-func (u *ChannelUseCase) sendChannelScreen(ctx context.Context, chatID, channelID int64, notice string) error {
+func (u *ChannelUseCase) sendChannelScreen(ctx context.Context, chatID, channelID int64) error {
+	_, err := u.scheduleForChannel(ctx, channelID)
+	if err != nil {
+		return u.failChannelAction(ctx, chatID, channelID, err, "Не удалось прочитать настройки канала.")
+	}
+	text := "⚙️ " + u.channelName(ctx, channelID) + "\nВыберите раздел настроек."
+	keyboard := [][]models.InlineButton{{{Text: "📅 Дейлики", CallbackData: callbackData(actionDaily, channelID)}}}
+	if u.mrBoard || u.boardSettings != nil {
+		keyboard = append(keyboard, []models.InlineButton{{Text: "📋 Доска MR", CallbackData: callbackData(actionBoard, channelID)}})
+	}
+	keyboard = append(keyboard, []models.InlineButton{{Text: "⬅️ Каналы", CallbackData: "ui:" + actionList}})
+	return u.telegram.SendKeyboard(ctx, chatID, text, keyboard)
+}
+
+func (u *ChannelUseCase) sendDailyScreen(ctx context.Context, chatID, channelID int64, notice string) error {
 	schedule, err := u.scheduleForChannel(ctx, channelID)
 	if err != nil {
 		return u.failChannelAction(ctx, chatID, channelID, err, "Не удалось прочитать настройки канала.")
 	}
-	text := fmt.Sprintf("Канал %d (UTC+3):", channelID)
+	text := "📅 Дейлики (UTC+3)\n" + u.channelName(ctx, channelID) + "\n\nВыберите день, чтобы изменить время."
 	if notice != "" {
 		text = notice + "\n\n" + text
 	}
-	keyboard := make([][]models.InlineButton, 0, len(weekdaysFromMonday)+4)
-	for _, weekday := range weekdaysFromMonday {
-		startsAt := "—"
-		if dailyTime, scheduled := schedule.DailyTimes[weekday]; scheduled {
-			startsAt = models.FormatStartsAt(dailyTime)
+	var keyboard [][]models.InlineButton
+	for _, days := range weekdayRows {
+		row := make([]models.InlineButton, 0, len(days))
+		for _, weekday := range days {
+			startsAt := "—"
+			if dailyTime, scheduled := schedule.DailyTimes[weekday]; scheduled {
+				startsAt = models.FormatStartsAt(dailyTime)
+			}
+			row = append(row, models.InlineButton{Text: weekdayLabel(weekday) + " " + startsAt, CallbackData: callbackData(actionDay, channelID, strconv.Itoa(int(weekday)))})
 		}
-		keyboard = append(keyboard, []models.InlineButton{{Text: weekdayLabel(weekday) + " · " + startsAt, CallbackData: callbackData(actionDay, channelID, strconv.Itoa(int(weekday)))}})
+		keyboard = append(keyboard, row)
+	}
+	post := fmt.Sprintf("Пост за %d мин до дейлика", schedule.PostOffsetMinutes)
+	if schedule.PostOffsetMinutes == 0 {
+		post = "Пост в начале дейлика"
 	}
 	keyboard = append(keyboard,
-		[]models.InlineButton{{Text: fmt.Sprintf("⏱ Пост за %d мин", schedule.PostOffsetMinutes), CallbackData: callbackData(actionOffset, channelID)}},
-		[]models.InlineButton{{Text: "👤 Ведущий", CallbackData: callbackData(actionLead, channelID)}},
-		[]models.InlineButton{{Text: "🚫 Игнор-лист", CallbackData: callbackData(actionIgnored, channelID)}},
+		[]models.InlineButton{{Text: post, CallbackData: callbackData(actionOffset, channelID)}},
+		[]models.InlineButton{
+			{Text: "Ведущий", CallbackData: callbackData(actionLead, channelID)},
+			{Text: "Игнор-лист", CallbackData: callbackData(actionIgnored, channelID)},
+		},
 	)
+	keyboard = append(keyboard, []models.InlineButton{{Text: "← Настройки канала", CallbackData: callbackData(actionChannel, channelID)}})
+	return u.telegram.SendKeyboard(ctx, chatID, text, keyboard)
+}
+
+func (u *ChannelUseCase) sendBoardScreen(ctx context.Context, chatID, channelID int64, notice string) error {
+	schedule, err := u.scheduleForChannel(ctx, channelID)
+	if err != nil {
+		return u.failChannelAction(ctx, chatID, channelID, err, "Не удалось прочитать настройки канала.")
+	}
+	text := "📋 Доска MR\n" + u.channelName(ctx, channelID)
+	if notice != "" {
+		text = notice + "\n\n" + text
+	}
+	var keyboard [][]models.InlineButton
 	if u.mrBoard {
 		if u.manualParticipants {
 			keyboard = append(keyboard, []models.InlineButton{{Text: "🧑‍💻 Участники MR", CallbackData: callbackData(actionParticipants, channelID)}})
@@ -156,14 +222,19 @@ func (u *ChannelUseCase) sendChannelScreen(ctx context.Context, chatID, channelI
 		if schedule.BoardTextView {
 			format, nextFormat = "текстовый список", "off"
 		}
+		text += fmt.Sprintf("\n\nГруппировка — %s\nФормат — %s\nУведомления — %s", schedule.BoardView.Label(), format, notificationFormat)
 		keyboard = append(keyboard,
-			[]models.InlineButton{{Text: "Группировка MR: " + schedule.BoardView.Label(), CallbackData: callbackData(actionBoardView, channelID)}},
-			[]models.InlineButton{{Text: "Формат доски MR: " + format, CallbackData: callbackData(actionBoardTextView, channelID, nextFormat)}},
-			[]models.InlineButton{{Text: "Уведомления MR: " + notificationFormat, CallbackData: callbackData(actionBoardNotificationTitle, channelID, nextNotificationFormat)}},
-			[]models.InlineButton{{Text: "Чат доски MR", CallbackData: callbackData(actionBoardChat, channelID)}},
+			[]models.InlineButton{
+				{Text: "↻ Группировка", CallbackData: callbackData(actionBoardView, channelID)},
+				{Text: "↻ Формат", CallbackData: callbackData(actionBoardTextView, channelID, nextFormat)},
+			},
+			[]models.InlineButton{
+				{Text: "↻ Уведомления", CallbackData: callbackData(actionBoardNotificationTitle, channelID, nextNotificationFormat)},
+				{Text: "Чат доски MR", CallbackData: callbackData(actionBoardChat, channelID)},
+			},
 		)
 	}
-	keyboard = append(keyboard, []models.InlineButton{{Text: "⬅️ Каналы", CallbackData: "ui:" + actionList}})
+	keyboard = append(keyboard, []models.InlineButton{{Text: "← Настройки канала", CallbackData: callbackData(actionChannel, channelID)}})
 	return u.telegram.SendKeyboard(ctx, chatID, text, keyboard)
 }
 
@@ -194,7 +265,7 @@ func (u *ChannelUseCase) handleCallback(ctx context.Context, update models.Updat
 	if (strings.HasPrefix(action, actionParticipants) && (!u.mrBoard || !u.manualParticipants)) || (action == actionBoardPinLast && !u.mrBoard) {
 		known = false
 	}
-	if action == actionBoardView && !u.mrBoard && u.boardSettings == nil {
+	if (action == actionBoardView || action == actionBoard) && !u.mrBoard && u.boardSettings == nil {
 		known = false
 	}
 	if (action == actionBoardChat || action == actionBoardChatClear || action == actionBoardTextView || action == actionBoardNotificationTitle) && u.boardSettings == nil {
@@ -207,7 +278,11 @@ func (u *ChannelUseCase) handleCallback(ctx context.Context, update models.Updat
 	delete(u.pending, chatID)
 	switch action {
 	case actionChannel:
-		return u.sendChannelScreen(ctx, chatID, channelID, "")
+		return u.sendChannelScreen(ctx, chatID, channelID)
+	case actionDaily:
+		return u.sendDailyScreen(ctx, chatID, channelID, "")
+	case actionBoard:
+		return u.sendBoardScreen(ctx, chatID, channelID, "")
 	case actionDay:
 		return u.askDailyTime(ctx, chatID, channelID, arguments[0])
 	case actionRemoveDay:
@@ -255,7 +330,7 @@ func (u *ChannelUseCase) handleCallback(ctx context.Context, update models.Updat
 		if err := u.repository.SetBoardTextView(ctx, channelID, arguments[0] == "on"); err != nil {
 			return u.failChannelAction(ctx, chatID, channelID, err, "Не удалось сохранить формат доски.")
 		}
-		return u.sendChannelScreen(ctx, chatID, channelID, "")
+		return u.sendBoardScreen(ctx, chatID, channelID, "")
 	case actionBoardNotificationTitle:
 		if arguments[0] != "on" && arguments[0] != "off" {
 			return u.telegram.Send(ctx, chatID, staleButtonResponse)
@@ -263,7 +338,7 @@ func (u *ChannelUseCase) handleCallback(ctx context.Context, update models.Updat
 		if err := u.repository.SetBoardNotificationTitle(ctx, channelID, arguments[0] == "on"); err != nil {
 			return u.failChannelAction(ctx, chatID, channelID, err, "Не удалось сохранить формат уведомлений MR.")
 		}
-		return u.sendChannelScreen(ctx, chatID, channelID, "")
+		return u.sendBoardScreen(ctx, chatID, channelID, "")
 	case actionBoardChat:
 		return u.askBoardChat(ctx, chatID, channelID)
 	case actionBoardChatClear:
@@ -275,13 +350,13 @@ func (u *ChannelUseCase) handleCallback(ctx context.Context, update models.Updat
 		if err := u.repository.SetBoardPinLast(ctx, channelID, arguments[0] == "on"); err != nil {
 			return u.failChannelAction(ctx, chatID, channelID, err, "Не удалось сохранить настройку закрепа.")
 		}
-		return u.sendChannelScreen(ctx, chatID, channelID, "")
+		return u.sendBoardScreen(ctx, chatID, channelID, "")
 	}
 	return u.telegram.Send(ctx, chatID, staleButtonResponse)
 }
 
 func cancelButton(channelID int64) models.InlineButton {
-	return models.InlineButton{Text: "Отмена", CallbackData: callbackData(actionChannel, channelID)}
+	return models.InlineButton{Text: "Отмена", CallbackData: callbackData(actionDaily, channelID)}
 }
 
 func parseWeekday(text string) (time.Weekday, bool) {
@@ -316,7 +391,7 @@ func (u *ChannelUseCase) removeDailyTime(ctx context.Context, chatID, channelID 
 	if err := u.repository.DeleteDailyTime(ctx, channelID, weekday); err != nil {
 		return u.failChannelAction(ctx, chatID, channelID, err, "Не удалось убрать день.")
 	}
-	return u.sendChannelScreen(ctx, chatID, channelID, "")
+	return u.sendDailyScreen(ctx, chatID, channelID, "")
 }
 
 func (u *ChannelUseCase) sendOffsetMenu(ctx context.Context, chatID, channelID int64) error {
@@ -327,7 +402,7 @@ func (u *ChannelUseCase) sendOffsetMenu(ctx context.Context, chatID, channelID i
 	keyboard := [][]models.InlineButton{
 		presets,
 		{{Text: "Своё значение", CallbackData: callbackData(actionOffsetCustom, channelID)}},
-		{{Text: "⬅️ Назад", CallbackData: callbackData(actionChannel, channelID)}},
+		{{Text: "⬅️ Назад", CallbackData: callbackData(actionDaily, channelID)}},
 	}
 	return u.telegram.SendKeyboard(ctx, chatID, "За сколько минут до дейлика публиковать пост?", keyboard)
 }
@@ -344,7 +419,7 @@ func (u *ChannelUseCase) savePostOffset(ctx context.Context, chatID, channelID i
 	if err := u.repository.SetPostOffset(ctx, channelID, minutes); err != nil {
 		return u.failChannelAction(ctx, chatID, channelID, err, "Не удалось сохранить упреждение.")
 	}
-	return u.sendChannelScreen(ctx, chatID, channelID, "")
+	return u.sendDailyScreen(ctx, chatID, channelID, "")
 }
 
 func (u *ChannelUseCase) sendLeadMenu(ctx context.Context, chatID, channelID int64) error {
@@ -362,7 +437,7 @@ func (u *ChannelUseCase) sendLeadMenu(ctx context.Context, chatID, channelID int
 		{{Text: "Назначить ведущего", CallbackData: callbackData(actionLeadFixed, channelID)}},
 		{{Text: "Выбирать случайно", CallbackData: callbackData(actionLeadMode, channelID, "random")}},
 		{{Text: "Выключить", CallbackData: callbackData(actionLeadMode, channelID, "off")}},
-		{{Text: "⬅️ Настройки канала", CallbackData: callbackData(actionChannel, channelID)}},
+		{{Text: "← Дейлики", CallbackData: callbackData(actionDaily, channelID)}},
 	}
 	return u.telegram.SendKeyboard(ctx, chatID, "Ведущий дейликов\n"+status, keyboard)
 }
@@ -384,7 +459,7 @@ func (u *ChannelUseCase) cycleBoardView(ctx context.Context, chatID, channelID i
 	if err := u.repository.SetBoardView(ctx, channelID, schedule.BoardView.Next()); err != nil {
 		return u.failChannelAction(ctx, chatID, channelID, err, "Не удалось сохранить вид доски.")
 	}
-	return u.sendChannelScreen(ctx, chatID, channelID, "")
+	return u.sendBoardScreen(ctx, chatID, channelID, "")
 }
 
 func (u *ChannelUseCase) sendIgnoredUsers(ctx context.Context, chatID, channelID int64) error {
@@ -392,9 +467,10 @@ func (u *ChannelUseCase) sendIgnoredUsers(ctx context.Context, chatID, channelID
 	if err != nil {
 		return u.failChannelAction(ctx, chatID, channelID, err, "Не удалось прочитать игнор-лист.")
 	}
-	text := fmt.Sprintf("Игнор-лист канала %d: отчёты этих пользователей не попадают в сводку и выбор ведущего. Нажмите на ID, чтобы убрать его из списка.", channelID)
+	name := u.channelName(ctx, channelID)
+	text := fmt.Sprintf("Игнор-лист канала %s: отчёты этих пользователей не попадают в сводку и выбор ведущего. Нажмите на ID, чтобы убрать его из списка.", name)
 	if len(users) == 0 {
-		text = fmt.Sprintf("Игнор-лист канала %d пуст.", channelID)
+		text = fmt.Sprintf("Игнор-лист канала %s пуст.", name)
 	}
 	keyboard := make([][]models.InlineButton, 0, len(users)+2)
 	for _, user := range users {
@@ -403,7 +479,7 @@ func (u *ChannelUseCase) sendIgnoredUsers(ctx context.Context, chatID, channelID
 	}
 	keyboard = append(keyboard,
 		[]models.InlineButton{{Text: "➕ Добавить", CallbackData: callbackData(actionIgnoreAdd, channelID)}},
-		[]models.InlineButton{{Text: "⬅️ Назад", CallbackData: callbackData(actionChannel, channelID)}},
+		[]models.InlineButton{{Text: "⬅️ Назад", CallbackData: callbackData(actionDaily, channelID)}},
 	)
 	return u.telegram.SendKeyboard(ctx, chatID, text, keyboard)
 }
@@ -431,9 +507,10 @@ func (u *ChannelUseCase) sendParticipants(ctx context.Context, chatID, channelID
 	if err != nil {
 		return u.failChannelAction(ctx, chatID, channelID, err, "Не удалось прочитать участников.")
 	}
-	text := fmt.Sprintf("Участники канала %d: доска MR показывает MR, где автор или ревьювер — участник, и подписывает их этими именами. Нажмите на участника, чтобы убрать его.", channelID)
+	name := u.channelName(ctx, channelID)
+	text := fmt.Sprintf("Участники канала %s: доска MR показывает MR, где автор или ревьювер — участник, и подписывает их этими именами. Нажмите на участника, чтобы убрать его.", name)
 	if len(participants) == 0 {
-		text = fmt.Sprintf("Участников канала %d нет: доска MR для него не ведётся.", channelID)
+		text = fmt.Sprintf("Участников канала %s нет: доска MR для него не ведётся.", name)
 	}
 	keyboard := make([][]models.InlineButton, 0, len(participants)+2)
 	for _, participant := range participants {
@@ -441,7 +518,7 @@ func (u *ChannelUseCase) sendParticipants(ctx context.Context, chatID, channelID
 	}
 	keyboard = append(keyboard,
 		[]models.InlineButton{{Text: "➕ Добавить", CallbackData: callbackData(actionParticipantAdd, channelID)}},
-		[]models.InlineButton{{Text: "⬅️ Назад", CallbackData: callbackData(actionChannel, channelID)}},
+		[]models.InlineButton{{Text: "⬅️ Назад", CallbackData: callbackData(actionBoard, channelID)}},
 	)
 	return u.telegram.SendKeyboard(ctx, chatID, text, keyboard)
 }
@@ -508,7 +585,7 @@ func (u *ChannelUseCase) saveDailyTime(ctx context.Context, chatID int64, input 
 	if err := u.repository.SetDailyTime(ctx, input.channelID, input.weekday, startsAt); err != nil {
 		return u.failChannelAction(ctx, chatID, input.channelID, err, "Не удалось сохранить время дейлика.")
 	}
-	return u.sendChannelScreen(ctx, chatID, input.channelID, u.alreadyPostedNotice(ctx, input.channelID, input.weekday))
+	return u.sendDailyScreen(ctx, chatID, input.channelID, u.alreadyPostedNotice(ctx, input.channelID, input.weekday))
 }
 
 func (u *ChannelUseCase) alreadyPostedNotice(ctx context.Context, channelID int64, weekday time.Weekday) string {

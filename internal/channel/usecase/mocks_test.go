@@ -415,6 +415,21 @@ func (mr *MockTelegramClientMockRecorder) AnswerCallback(arg0, arg1, arg2 any) *
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AnswerCallback", reflect.TypeOf((*MockTelegramClient)(nil).AnswerCallback), arg0, arg1, arg2)
 }
 
+// ChatTitle mocks base method.
+func (m *MockTelegramClient) ChatTitle(arg0 context.Context, arg1 int64) (string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ChatTitle", arg0, arg1)
+	ret0, _ := ret[0].(string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ChatTitle indicates an expected call of ChatTitle.
+func (mr *MockTelegramClientMockRecorder) ChatTitle(arg0, arg1 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ChatTitle", reflect.TypeOf((*MockTelegramClient)(nil).ChatTitle), arg0, arg1)
+}
+
 // Send mocks base method.
 func (m *MockTelegramClient) Send(arg0 context.Context, arg1 int64, arg2 string) error {
 	m.ctrl.T.Helper()

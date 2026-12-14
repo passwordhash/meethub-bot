@@ -16,12 +16,13 @@ func TestBoardChatMenu(t *testing.T) {
 	f.uc.EnableMRBoardV2(settings, verifier)
 	schedule := models.Schedule{ChannelID: testChannelID}
 	targetID := int64(-200)
+	f.telegram.EXPECT().ChatTitle(gomock.Any(), targetID).Return("Ревью", nil)
 	ctx := gomock.Any()
 
 	f.expectSchedule(schedule)
-	f.callback(callbackData(actionChannel, testChannelID))
+	f.callback(callbackData(actionBoard, testChannelID))
 	keyboard := f.lastKeyboard()
-	button := keyboard[len(keyboard)-2][0]
+	button := keyboard[len(keyboard)-2][1]
 	if button.CallbackData != callbackData(actionBoardChat, testChannelID) {
 		t.Fatalf("board settings button = %+v", button)
 	}
@@ -37,7 +38,7 @@ func TestBoardChatMenu(t *testing.T) {
 	settings.EXPECT().SetBoardChat(ctx, testChannelID, targetID).Return(nil)
 	f.expectSchedule(schedule)
 	f.send("-200")
-	if _, waiting := f.uc.pending[1]; waiting || !strings.Contains(f.lastText, "сохранён: -200") {
+	if _, waiting := f.uc.pending[1]; waiting || !strings.Contains(f.lastText, "сохранён: Ревью") {
 		t.Fatalf("unexpected save result: %q, pending: %t", f.lastText, waiting)
 	}
 
@@ -60,7 +61,7 @@ func TestBoardNotificationFormatMenu(t *testing.T) {
 		callback := callbackData(actionBoardNotificationTitle, testChannelID, mode)
 		for _, row := range f.lastKeyboard() {
 			for _, button := range row {
-				if button.CallbackData == callback && button.Text == "Уведомления MR: "+label {
+				if button.CallbackData == callback && button.Text == "↻ Уведомления" && strings.Contains(f.lastText, "Уведомления — "+label) {
 					return
 				}
 			}
@@ -69,7 +70,7 @@ func TestBoardNotificationFormatMenu(t *testing.T) {
 	}
 
 	f.expectSchedule(schedule)
-	f.callback(callbackData(actionChannel, testChannelID))
+	f.callback(callbackData(actionBoard, testChannelID))
 	checkButton("on", "минималистичный формат")
 
 	schedule.BoardNotificationTitle = true

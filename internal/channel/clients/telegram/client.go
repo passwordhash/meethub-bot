@@ -362,6 +362,16 @@ func (c *Client) call(ctx context.Context, method string, input, output any) err
 	return nil
 }
 
+func (c *Client) ChatTitle(ctx context.Context, chatID int64) (string, error) {
+	var result struct {
+		Title string `json:"title"`
+	}
+	if err := c.call(ctx, "getChat", map[string]any{"chat_id": chatID}, &result); err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(result.Title), nil
+}
+
 func (c *Client) VerifyChannel(ctx context.Context, channelID, ownerID int64) (models.Permissions, error) {
 	var channel chat
 	if err := c.call(ctx, "getChat", map[string]any{"chat_id": channelID}, &channel); err != nil {

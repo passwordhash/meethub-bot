@@ -19,6 +19,7 @@ type ChannelUseCase struct {
 	slots              slotRepository
 	telegram           TelegramClient
 	processor          updateProcessor
+	titles             map[int64]string
 	pending            map[int64]pendingInput
 	now                func() time.Time
 	manualParticipants bool // Disabled while GitLab profiles supply the mapping.
@@ -28,7 +29,7 @@ type ChannelUseCase struct {
 }
 
 func NewChannelUseCase(ownerID int64, repository ChannelRepository, slots slotRepository, telegram TelegramClient, processor updateProcessor) *ChannelUseCase {
-	return &ChannelUseCase{ownerID: ownerID, repository: repository, slots: slots, telegram: telegram, processor: processor, pending: make(map[int64]pendingInput), now: time.Now}
+	return &ChannelUseCase{ownerID: ownerID, repository: repository, slots: slots, telegram: telegram, processor: processor, titles: make(map[int64]string), pending: make(map[int64]pendingInput), now: time.Now}
 }
 
 // EnableMRBoard enables MR board settings in the channel menu.
